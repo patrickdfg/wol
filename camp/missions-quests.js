@@ -60,7 +60,7 @@ export async function attachMedia(ui,node,path,attachment) {
     return;
   }
   if (attachment) blob=await fetchContentBlob(ui.ctx.api,attachment.item,attachment.file);
-  else if (node instanceof HTMLMediaElement && /^\/camp\/samples\/[\w.-]+$/.test(path)) {
+  else if (node instanceof HTMLMediaElement && /^\/wol\/camp\/samples\/[\w.-]+$/.test(path)) {
     const credentials=document.documentElement?.dataset?.stage==='r6'?'same-origin':'omit';
     const response=await fetch(path,{credentials,redirect:'error'});
     if (!response.ok) throw Error('시험 미디어를 불러올 수 없습니다.');
@@ -83,10 +83,10 @@ function textInput(ui,parent,label,max) {
   const consent=el('input');consent.type='checkbox';
   if(ui.data.policy.storeText) {
     const choice=el('label',null,'check-label');
-    choice.append(consent,document.createTextNode('이번 글의 원문을 내 회차에 비공개로 보관하는 데 동의합니다.'));
+    choice.append(consent,document.createTextNode('이 글을 현재 브라우저에 저장합니다.'));
     parent.append(choice);
   }
-  parent.append(el('small',ui.data.policy.storeText?'선택하지 않으면 작성 완료 여부만 전송합니다.':'글은 이 화면에만 머물고 작성 완료 여부만 전송합니다.'));
+  parent.append(el('small',ui.data.policy.storeText?'선택하지 않으면 완료 여부만 브라우저에 저장합니다.':'글은 이 화면에만 머물고 작성 완료 여부만 전송합니다.'));
   return ()=>{
     if(!input.value.trim()) {input.focus();throw Error('글을 먼저 작성해 주세요.');}
     if(consent.checked && ui.data.policy.storeText) return {written:true,text:input.value,consentToStore:true,policyVersion:ui.data.policy.version};
@@ -351,7 +351,7 @@ function questBrief(ui,q,site) {
   const copy=el('p',q.description);
   if(ui.trial && q.sample) details.append(copy);
   else brief.append(copy);
-  if(q.id==='q7') brief.append(el('p',q.sample?'운영 운동 시간은 15분입니다. 이 시험에서는 짧은 대체 영상으로 재생 흐름을 확인합니다.':'운영 운동 시간은 15분 이상입니다.'));
+  if(q.id==='q7') brief.append(el('p',q.sample?'브라우저 체험에서는 짧은 준비운동을 합니다.':'운영 운동 시간은 15분 이상입니다.'));
   const list=el('ol');
   q.sequence.forEach((t,i)=>{
     const li=el('li',t);

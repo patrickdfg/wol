@@ -28,11 +28,6 @@ function appearance(ctx, profile) {
     pair.append(field(i === 0 ? '첫 번째 이모지' : '두 번째 이모지', select));
     return select;
   });
-  const share = el('input');
-  share.type = 'checkbox';
-  share.checked = profile.showEquipment;
-  const check = el('label', null, 'check-label');
-  check.append(share, el('span', '보상 화면에서 공개로 선택한 장착품을 보여 줍니다.'));
   const save = el('button', '설정 저장', 'primary');
   const status = statusLine();
   if(trial){
@@ -42,14 +37,14 @@ function appearance(ctx, profile) {
     ctx.api('world-state').then(s=>{count.textContent='동물 포획 '+s.captureCount+'회';})
       .catch(()=>{count.textContent='탐방에서 포획 기록을 확인하세요.';});
   }else form.append(preview);
-  form.append(pair, check, save, status);
+  form.append(pair, save, status);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (save.disabled) return;
     save.disabled = true;
     try {
-      await ctx.api('profile-save', { nickname: selects.map(s => s.value).join(''), showEquipment: share.checked });
-      status.textContent = trial?'이 탭의 체험 프로필에 저장했습니다.':'공개 설정을 저장했습니다.';
+      await ctx.api('profile-save', { nickname: selects.map(s => s.value).join('') });
+      status.textContent = trial?'이 브라우저에 저장했습니다.':'공개 설정을 저장했습니다.';
     } catch (err) { status.textContent = err.message; }
     finally { save.disabled = false; }
   });

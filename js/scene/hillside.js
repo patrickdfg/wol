@@ -315,7 +315,7 @@ function memorialOutcrops(scene, stones, shrubs, low) {
   }
   stones.add('slab', dx, cap - 0.13, dz - 0.12, 4.78, 1.04, 2.8, -0.11, '#aaa58c', 0.035);
 
-  const vein = new THREE.TextureLoader().load('/works/memorial-breccia.d68efdc2.webp');
+  const vein = new THREE.TextureLoader().load('/wol/works/memorial-breccia.d68efdc2.webp');
   vein.colorSpace = THREE.SRGBColorSpace;
   vein.wrapS = vein.wrapT = THREE.RepeatWrapping;
   vein.anisotropy = 4;

@@ -56,7 +56,7 @@ img, audio, video, iframe { max-width: 100%; }
 .entry-photo, .home-photo { color: white; background-color: var(--deep); background-size: cover; background-position: center; }
 .entry-photo {
   min-height: 620px; display: flex; flex-direction: column; justify-content: flex-end; padding: clamp(1.7rem, 4vw, 3.5rem);
-  background-image: linear-gradient(180deg, rgba(12,34,27,.05) 25%, rgba(10,34,27,.58) 60%, rgba(10,34,27,.94)), url("/works/oasis-falls-o1.fed296ae.webp");
+  background-image: linear-gradient(180deg, rgba(12,34,27,.05) 25%, rgba(10,34,27,.58) 60%, rgba(10,34,27,.94)), url("/wol/works/oasis-falls-o1.fed296ae.webp");
 }
 .entry-title { margin-top: auto; }
 .entry-title h1 { font: 700 clamp(2.6rem, 5vw, 4.5rem)/1.16 "Batang", "AppleMyungjo", serif; letter-spacing: -.07em; margin-block: .55rem 1rem; }
@@ -100,7 +100,7 @@ img, audio, video, iframe { max-width: 100%; }
 .nav-link[aria-current] { background: var(--deep); color: white; }
 .camp-view > * + * { margin-top: 1rem; }
 .camp-view > section + section { margin-top: 1.25rem; }
-.home-photo { min-height: 185px; display: flex; align-items: flex-end; border-radius: .8rem; padding: 1.5rem 2rem; background-image: linear-gradient(95deg, rgba(12,39,27,.88), rgba(12,39,27,.45) 45%, rgba(12,39,27,.05)), url("/works/gido-bawi-1.8c40c0ae.webp"); background-position: center 53%; }
+.home-photo { min-height: 185px; display: flex; align-items: flex-end; border-radius: .8rem; padding: 1.5rem 2rem; background-image: linear-gradient(95deg, rgba(12,39,27,.88), rgba(12,39,27,.45) 45%, rgba(12,39,27,.05)), url("/wol/works/gido-bawi-1.8c40c0ae.webp"); background-position: center 53%; }
 .home-photo h2 { margin-block: .25rem .85rem; }
 .light-button { color: var(--deep); background: var(--paper); }
 .home-grid, .profile-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }

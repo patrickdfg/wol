@@ -245,11 +245,10 @@ function rewardPage(ui) {
   if(s.nextReward) root.append(el('p',ui.trial?'영성캠프에서 50점을 모으면 망토와 포획 효과를 얻어요. 여기서는 3D 옷장에서 미리 입어 보세요.':'망토와 포획 효과까지 '+s.nextReward+'점'));
   if(!s.inventory.length) {root.append(el('p','획득한 장착품이 아직 없습니다.'));return;}
   for(const i of s.inventory) {
-    const card=el('section',null,'panel stack'),privacy=check('내 프로필 공개 설정을 켰을 때 이 장착품 표시');
-    privacy.input.checked=i.public;
+    const card=el('section',null,'panel stack');
     const title=el('h3',i.name);title.prepend(icon(i.slot==='hand'?i.id:'star'));
-    card.append(title,el('small',i.equipped?'장착 중':'보관 중'),privacy.row,
-      ui.button(i.equipped?'공개 설정 저장':'장착',()=>ui.mutate('mission-equip',{itemId:i.id,equipped:true,public:privacy.input.checked},'장착 상태를 저장했습니다.')));
+    card.append(title,el('small',i.equipped?'장착 중':'보관 중'));
+    if(!i.equipped) card.append(ui.button('장착',()=>ui.mutate('mission-equip',{itemId:i.id,equipped:true},'장착 상태를 저장했습니다.')));
     if(i.equipped) card.append(ui.button('해제',()=>ui.mutate('mission-equip',{itemId:i.id,equipped:false,public:false})));
     root.append(card);
   }

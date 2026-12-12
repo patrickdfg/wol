@@ -28,23 +28,11 @@ export function icon(name){
 }
 const activities=[
   ['quests','R퀘스트','10곳의 이야기'],
-  ['prayer','기도 미션','기도동산에서 5분'],
+  ['prayer','기도 미션','기도동산에서 30초'],
   ['dawn','새벽 미션','출석 확인'],
-  ['sermons','말씀 열람','주일 · 수요'],
+  ['sermons','말씀 열람','현재 제공 자료 없음'],
   ['score','미션 체크표','참여 기록과 점수'],
   ['rewards','캐릭터와 보상','의상과 선물'],
-];
-const instructions=[
-  '야심작 앞의 팻말을 눌러 두 작품을 읽고, 마음에 남은 점을 적어 보세요.',
-  '폭포 앞 안내자를 만나 음원을 듣고 짧은 답장을 남겨 보세요.',
-  '안내자 곁에서 영상을 끝까지 감상하세요.',
-  '별빛사연을 읽고 비어 있는 낱말을 찾아보세요.',
-  '고마웠던 순간을 떠올려 편지를 쓰고 우체통을 찾아보세요.',
-  '성자바위에서 퀴즈를 풀고 붕어빵을 받아 보세요.',
-  '안내자와 운동 영상을 따라 해 보세요. 마치면 약수를 받을 수 있어요.',
-  '올해 이루고 싶은 목표를 적으면 나무에 쪽지가 걸려요.',
-  '수석 사진을 관찰하고 퀴즈를 풀어 건빵을 받아 보세요.',
-  '마지막 영상을 보고 더 성장하고 싶은 부분을 답장에 담아 보세요.'
 ];
 const trial=state=>state.user?.role==='demo' && state.session?.mode==='demo' && state.session?.settings?.publicTrial===true;
 function choose(state,m){
@@ -61,7 +49,7 @@ function pick(ctx,q){
 function describe(state,q){
   if(!trial(state)||!q.sample)return q.description;
   if(q.state==='COMPLETED')return '열 곳을 모두 돌아봤어요. 체크표에서 기록을 확인하거나 장소를 다시 둘러보세요.';
-  return instructions[Number(q.id.slice(1))-1] || q.description;
+  return q.description;
 }
 function dayName(day){return String(day).padStart(2,'0')+'일차';}
 function place(state,q){
@@ -102,7 +90,7 @@ export function renderCampHome(ctx) {
     grid.append(card);
   }
   root.append(hero,record,grid);
-  if(demo)root.append(el('p','개인 체험 · 실제 개인정보를 입력하지 마세요. 이 탭의 기록은 최대 2시간 동안 유지되며 자정에 초기화됩니다.','trail-disclaimer'));
+  if(demo)root.append(el('p','개인 체험 · 진행 기록과 점수는 이 브라우저에 저장됩니다.','trail-disclaimer'));
   const summary=ctx.api('missions');
   summary.then(m=>{
     if(!root.isConnected)return;

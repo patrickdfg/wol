@@ -10,7 +10,7 @@ function photoStone(file, positions, uv, indices) {
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({ color: '#b6b1a6', roughness: 0.94, side: THREE.DoubleSide });
-  new THREE.TextureLoader().load('/works/' + file, (texture) => {
+  new THREE.TextureLoader().load('/wol/works/' + file, (texture) => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     material.map = material.bumpMap = texture;

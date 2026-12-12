@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const picture = '/works/target-pine-o7.30b32c9d.webp';
+const picture = '/wol/works/target-pine-o7.30b32c9d.webp';
 const branchOutline = [
   [393, 240],
   [400, 219],
@@ -82,7 +82,7 @@ function branchTexture(sunlit = false) {
   }
   const im = new Image();
   im.onload = () => sample(im);
-  im.src = sunlit ? '/works/oasis-falls-o1.fed296ae.webp' : picture;
+  im.src = sunlit ? '/wol/works/oasis-falls-o1.fed296ae.webp' : picture;
   return texture;
 }
 let bough, sunlitBough;

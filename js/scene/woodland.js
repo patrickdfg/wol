@@ -21,7 +21,7 @@ export function woodlandAt(x, z) {
   return '';
 }
 
-const atlas = '/works/woodland-crowns.a9a30c86.webp';
+const atlas = '/wol/works/woodland-crowns.a9a30c86.webp';
 function crownGeometry() {
   const g = new THREE.PlaneGeometry(1, 1, 3, 3).translate(0, 0.5, 0);
   const p = g.attributes.position;
@@ -96,7 +96,7 @@ const crownMaterials = new Map();
 // 재질은 한 번만 만든다: 길가의 숲처럼 나중에 조금씩 지어 넣는 나무(scene/trails.js)도 같은 재질·같은 그림을 쓴다.
 function crownMaterial(distant) {
   if (crownMaterials.has(distant)) return crownMaterials.get(distant);
-  const map = new THREE.TextureLoader().load(distant ? '/works/ridge-stands.1ef1b66e.webp' : atlas);
+  const map = new THREE.TextureLoader().load(distant ? '/wol/works/ridge-stands.1ef1b66e.webp' : atlas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.36, side: THREE.DoubleSide });
@@ -156,7 +156,7 @@ export function drawWoodland(scene, trees, distant = false, { span = distant ? 8
 // Distant DEM triangles span tens of metres. Sample a periodic aerial crown mosaic
 // in metres so that trees do not stretch along the edges of those triangles.
 export function ridgeMaterial() {
-  const map = new THREE.TextureLoader().load('/works/ridge-canopy.190951c7.webp');
+  const map = new THREE.TextureLoader().load('/wol/works/ridge-canopy.190951c7.webp');
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = 4;

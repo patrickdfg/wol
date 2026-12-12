@@ -23,7 +23,7 @@
 .camp-player .camp-view[data-page=home]{background:none;border:0;padding:0}
 .valley,.quest-landscape{position:relative;overflow:hidden;isolation:isolate;color:#fffef7;background:#103f3d}
 .valley{min-height:270px;border-radius:26px;display:flex;align-items:center;padding:34px 4.3%;box-shadow:0 8px 24px #153e3315}
-.valley-art,.quest-landscape::before{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#0a3739 0%,#0d3e3bcf 26%,#16433d00 67%),url('/camp/valley.svg') 72% 53%/cover;z-index:-1}
+.valley-art,.quest-landscape::before{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#0a3739 0%,#0d3e3bcf 26%,#16433d00 67%),url('/wol/camp/valley.svg') 72% 53%/cover;z-index:-1}
 .valley-copy{display:grid;justify-items:start;gap:10px;color:#fff}
 .trail-kicker,.quest-landscape .eyebrow{color:#ffe7a5;font-size:.9rem;font-weight:750;letter-spacing:.105em}
 .valley h2{font-size:clamp(2.3rem,4.5vw,3.5rem);letter-spacing:-.075em;text-shadow:0 3px 12px #12383155;margin:0}
@@ -59,7 +59,7 @@
 .camp-player .today-dialog{padding:0;margin:auto;grid-column:1/-1;width:min(480px,calc(100% - 28px));background:#fffef9;border:0;box-shadow:0 25px 70px #081f2450;border-radius:26px;max-height:calc(100dvh - 28px);overscroll-behavior:contain}
 .camp-player .today-dialog::backdrop{background:#082c2fc2;backdrop-filter:blur(5px)}
 .quest-landscape{height:clamp(110px,22vh,192px);display:flex;align-items:end;padding:20px 28px}
-.quest-landscape::before{background:linear-gradient(0deg,#093432e3,transparent 48%),url('/camp/valley.svg') 85% 53%/cover}
+.quest-landscape::before{background:linear-gradient(0deg,#093432e3,transparent 48%),url('/wol/camp/valley.svg') 85% 53%/cover}
 .quest-landscape .eyebrow{margin:0;color:#fff3c4;text-shadow:0 1px 3px #123e35}
 .close-quest{position:absolute;top:12px;right:12px;border-radius:50%;background:#113b37cb;border:1px solid #ffffff83;padding:0;min-height:44px;width:44px;color:#fff}
 .close-quest:hover{background:var(--deep)}
@@ -106,7 +106,7 @@
  .camp-player .camp-view:not([data-page=home]){padding:16px}
  .valley{min-height:222px;border-radius:20px;padding:23px 18px}
  .valley-copy{gap:7px}
- .valley-art{background-position:69% center;background-image:linear-gradient(90deg,#073338e6,#093d3999 40%,transparent 90%),url('/camp/valley.svg')}
+ .valley-art{background-position:69% center;background-image:linear-gradient(90deg,#073338e6,#093d3999 40%,transparent 90%),url('/wol/camp/valley.svg')}
  .valley h2{font-size:2rem}
  .valley p{font-size:.92rem;max-width:193px}
  .trail-kicker{font-size:.79rem;letter-spacing:.05em}
@@ -149,7 +149,7 @@
  .camp-player .briefing .stack{margin-top:5px}
 }
 .fitting-room{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;border:1px solid #badacf;border-radius:20px;overflow:hidden;background:#f2f8ee;gap:20px}
-.fitting-model{display:block;border:0;width:100%;height:360px;background:radial-gradient(ellipse at 45% 40%,#fff9cdcc,#d2f3e6ab 44%,#1f72697a),url('/camp/valley.svg') 72% 50%/cover}
+.fitting-model{display:block;border:0;width:100%;height:360px;background:radial-gradient(ellipse at 45% 40%,#fff9cdcc,#d2f3e6ab 44%,#1f72697a),url('/wol/camp/valley.svg') 72% 50%/cover}
 .fitting-controls{display:grid;gap:10px;padding:20px 20px 20px 0}
 .fitting-controls .eyebrow{color:var(--green)}
 .fitting-controls h3{font-size:1.4rem}
@@ -166,7 +166,7 @@
  .outfits button{padding:6px 10px;font-size:.88rem}
  .fitting-controls h3{font-size:1.14rem}
 }
-.trail-identity{background:linear-gradient(90deg,#134a44 8%,#0e464293 70%),url('/camp/valley.svg') 72% 50%/cover;color:white;border-radius:16px;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;gap:8px}
+.trail-identity{background:linear-gradient(90deg,#134a44 8%,#0e464293 70%),url('/wol/camp/valley.svg') 72% 50%/cover;color:white;border-radius:16px;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;gap:8px}
 .trail-identity .emoji-preview{font-size:2rem}
 .reading-filter{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:14px}
 .reading-filter .field{min-width:0}

@@ -1,10 +1,12 @@
+// 브라우저에 저장하는 캠프 체험을 시작하고 화면 사이를 이동합니다.
+import { createBrowserCamp } from './browser-store.js';
 import { decorateQuestDialog, renderCampHome } from './trailhead.js';
 import { button, el } from './profile-dom.js';
 
 const main = document.querySelector('#main');
 const notice = document.querySelector('#notice');
-const tokenKey = 'ss-camp.public-trial.3213.token';
-const sessionKey = 'ss-camp.public-trial.3213.session';
+const tokenKey = 'wol.browser-camp.token';
+const sessionKey = 'wol.browser-camp.session';
 const names = {
   home: '캠프 홈', world: '월명동 탐방', quests: '오늘의 R퀘스트', prayer: '기도 미션',
   dawn: '새벽 미션', score: '미션 체크표', rewards: '내 캐릭터와 보상', sermons: '말씀 열람',
@@ -79,35 +81,8 @@ function signedOut(message = '') {
   showRetry(message, startTrial);
 }
 
-async function request(action, body, bearer, sessionId) {
-  const [route, query = ''] = action.split('?');
-  if (!/^[a-zA-Z0-9_-]+$/.test(route)) throw new Error('요청 경로를 확인해 주세요.');
-  const url = new URL('/api/camp/' + route, location.origin);
-  url.search = query;
-  const headers = { Accept: 'application/json' };
-  if (bearer) headers.Authorization = 'Bearer ' + bearer;
-  const withCookies = false;
-  const init = { method: body === undefined ? 'GET' : 'POST', headers, credentials: withCookies ? 'same-origin' : 'omit', cache: 'no-store', redirect: 'error' };
-  if (body === undefined) {
-    if (sessionId) url.searchParams.set('sessionId', sessionId);
-  } else {
-    headers['Content-Type'] = 'application/json';
-    init.body = JSON.stringify(sessionId ? { ...body, sessionId } : body);
-  }
-  let response, data;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30_000);
-  try {
-    response = await fetch(url, { ...init, signal: controller.signal });
-    data = await response.json().catch(() => null);
-  } catch { throw new Error('서버에 연결할 수 없습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.'); }
-  finally { clearTimeout(timeout); }
-  if (response.status === 401 && bearer && token === bearer) signedOut('임시 체험이 만료되었습니다.');
-  if (!response.ok || !data) {
-    const message = typeof data?.error === 'string' ? data.error : data?.message || '요청을 처리할 수 없습니다. 다시 시도해 주세요.';
-    throw Object.assign(new Error(message), { status: response.status });
-  }
-  return data;
+async function request(action, body) {
+  return createBrowserCamp(localStorage)(action, body);
 }
 
 async function startTrial() {
@@ -225,7 +200,7 @@ async function mount(initial) {
   const api = (action, body) => request(action, body, bearer, id);
   const heading = el('div', null, 'room-heading');
   const info = el('div');
-  info.append(el('small', '임시 체험 · 테스트 콘텐츠', 'eyebrow'), el('h1', state.session.name));
+  info.append(el('small', '개인 체험 · 브라우저 저장', 'eyebrow'), el('h1', state.session.name));
   heading.append(info);
   const menu = el('details', null, 'room-menu');
   const menuTitle = el('summary', '캠프 메뉴');

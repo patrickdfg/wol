@@ -79,7 +79,7 @@ function forestFloor(scene) {
   });
   // A patch to the left of the specimen contains only needles and forest soil.
   // Mirror the photographed litter so the small clearing has no tile seams.
-  new THREE.ImageLoader().load('/works/koppulso-bawi-1.6d76f7a8.webp', (photo) => {
+  new THREE.ImageLoader().load('/wol/works/koppulso-bawi-1.6d76f7a8.webp', (photo) => {
     const ctx = tex.image.getContext('2d');
     ctx.drawImage(photo, photo.width * 0.024, photo.height * 0.689, photo.width * 0.2, photo.height * 0.3, 0, 0, 256, 256);
     tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
@@ -166,7 +166,7 @@ export function rootKingPine(scene, l, pine) {
   crown.rotation.z = 0.23;
   crown.position.set(x, y + 0.7, z);
   scene.add(crown);
-  const grain = new THREE.TextureLoader().load('/works/symbol-bark.0dba465d.webp');
+  const grain = new THREE.TextureLoader().load('/wol/works/symbol-bark.0dba465d.webp');
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   grain.colorSpace = THREE.SRGBColorSpace;
   const wood = new THREE.MeshStandardMaterial({ map: grain, bumpMap: grain, bumpScale: 0.026, roughness: 0.98 });

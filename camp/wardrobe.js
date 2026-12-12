@@ -6,8 +6,8 @@ export function mountWardrobe(slot,summary) {
   frame.title='캠프 캐릭터 3D 미리보기';
   frame.srcdoc=`<!doctype html><html lang="ko"><head><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data:;connect-src 'self'">
-    <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
-    <script type="module">import { stage } from '/camp/wardrobe.js';window.buildStage=stage;</script>
+    <script type="importmap">{"imports":{"three":"/wol/vendor/three/build/three.module.js","three/addons/":"/wol/vendor/three/examples/jsm/"}}</script>
+    <script type="module">import { stage } from '/wol/camp/wardrobe.js';window.buildStage=stage;</script>
     <style>body{margin:0;font:600 16px system-ui;color:#255550;text-align:center}canvas{display:block;width:100vw;height:100dvh;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}</style>
     </head><body><p>캐릭터를 준비하고 있어요.</p></body></html>`;
   const controls=el('div',null,'fitting-controls');

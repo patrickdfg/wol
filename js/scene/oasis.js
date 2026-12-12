@@ -180,7 +180,7 @@ export function buildOasis(scene, fallMat, pine) {
   ]) {
     stone('blade', u, v, w, h, 1.3, tint, 0.16, 0.065, Math.max(water + 5.65, H(...oasisFrame(u, v)) - 0.1));
   }
-  const overview = new THREE.TextureLoader().load('/works/oasis-falls-o2.d77e6a59.webp');
+  const overview = new THREE.TextureLoader().load('/wol/works/oasis-falls-o2.d77e6a59.webp');
   overview.colorSpace = THREE.SRGBColorSpace;
   overview.anisotropy = 4;
   const faces = new THREE.MeshStandardMaterial({map: overview, roughness: .87, emissiveMap: overview, emissive: '#ffffff', emissiveIntensity: .29});
