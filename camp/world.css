@@ -306,7 +306,7 @@ body:has(#camp-dock) main>section {width:min(560px,calc(100vw - 2 * (min(292px,2
 }
 .net-toast.show {opacity:1;transform:translate(-50%,0)}
 @media (max-width:700px) {
-  .camp-dock {inset:auto;top:calc(var(--margin) + 16dvh + 92px);right:var(--margin);bottom:auto;width:min(226px,58vw);max-height:calc(100dvh - (var(--margin) + 16dvh + 92px) - 150px);display:flex;flex-direction:column;gap:8px;overflow-y:auto;pointer-events:auto}
+  .camp-dock {inset:auto;top:calc(var(--margin) + 16dvh + 92px);right:var(--margin);bottom:auto;width:min(226px,58vw);max-height:calc(100dvh - (var(--margin) + 16dvh + 92px) - 204px);display:flex;flex-direction:column;gap:8px;overflow-y:auto;pointer-events:auto}
   .mission-card,.chat-card {position:static;width:auto;max-height:none;overflow:visible}
   .dock-body {max-height:26dvh}
   .net-toast {top:auto;bottom:calc(var(--margin) + 200px);font-size:.86rem}
