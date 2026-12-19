@@ -3,7 +3,7 @@
 // - 화면 오른쪽 아래에 '미션' 패널과 '함께 대화' 패널을 그리고, 완주 소식은 화면 위 띠(토스트)로 알린다.
 // - 3D 아바타 말풍선은 hooks.onBubble 로 world-actors 에 넘긴다.
 import { campRoomUrl } from './config.js';
-import { sanitizeItems } from './camp-looks.js';
+import { sanitizeItems, sanitizeGender } from './camp-looks.js';
 import { unlockSfx, playStartBeep, playFinishFanfare } from './world-sfx.js';
 import { guideForPlace, toggleGuideAudio, onGuideAudioChange, stopGuideAudio } from './guide-audio.js';
 
@@ -28,9 +28,9 @@ function node(tag, className, text) {
   return n;
 }
 
-export function createCampRoom({ token, name, look = '', items = [], session = '', hooks = {} }) {
+export function createCampRoom({ token, name, look = '', items = [], gender = 'boy', session = '', hooks = {} }) {
   const state = {
-    id: null, name: name || '', look: look || '', items: sanitizeItems(items), session: session || '',
+    id: null, name: name || '', look: look || '', gender: sanitizeGender(gender), items: sanitizeItems(items), session: session || '',
     missions: [], progress: {}, chat: [], players: new Map(),
     online: 0, ws: null, closed: false, retry: 0, reconnectTimer: null,
     serverAt: 0, perfAt: 0, selected: null, error: '', errorUntil: 0, chatOpen: false,
@@ -392,6 +392,7 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
     switch (msg.t) {
       case 'welcome': {
         state.id = msg.id; state.name = msg.name || state.name;
+        if (msg.gender) state.gender = sanitizeGender(msg.gender);
         state.missions = Array.isArray(msg.missions) ? msg.missions : [];
         state.progress = msg.progress || {};
         state.chat = Array.isArray(msg.chat) ? msg.chat.slice(-CHAT_HISTORY_MAX) : [];
@@ -433,6 +434,7 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
         const p = state.players.get(msg.id);
         if (p) {
           p.look = msg.look || '';
+          p.gender = sanitizeGender(msg.gender ?? p.gender);
           p.items = Array.isArray(msg.items) ? msg.items : [];
           hooks.onPeers?.(peerList());
         }
@@ -537,7 +539,7 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
   function connect() {
     if (state.closed) return;
     let ws;
-    try { ws = new WebSocket(campRoomUrl(token, state.name, state.look, state.items, state.session)); }
+    try { ws = new WebSocket(campRoomUrl(token, state.name, state.look, state.items, state.session, state.gender)); }
     catch { scheduleReconnect(); return; }
     state.ws = ws;
     ws.onopen = () => {
@@ -579,12 +581,13 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
     sendMove,
     setMissionOpen,
     setChatOpen,
-    // 꾸미기(옷 색·아이템)를 바꿔 방에 바로 알린다. 연결 전이면 다음 연결 주소에 실린다.
-    setLook(look, items) {
+    // 꾸미기(옷 색·남자/여자·아이템)를 바꿔 방에 바로 알린다. 연결 전이면 다음 연결 주소에 실린다.
+    setLook(look, items, gender) {
       state.look = look || '';
+      if (gender !== undefined) state.gender = sanitizeGender(gender);
       state.items = sanitizeItems(items);
       if (state.ws && state.ws.readyState === 1) {
-        try { state.ws.send(JSON.stringify({ t: 'look', look: state.look, items: state.items })); } catch { /* ignore */ }
+        try { state.ws.send(JSON.stringify({ t: 'look', look: state.look, gender: state.gender, items: state.items })); } catch { /* ignore */ }
       }
     },
     get online() { return state.online; },

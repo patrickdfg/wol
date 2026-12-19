@@ -50,7 +50,7 @@ export function renderWorld(ctx) {
     bar.append(b);
   }
   const frame = document.createElement('iframe');
-  frame.title = '월명동 캠프 월드';
+  frame.title = '온라인 월명동';
   frame.className = 'world-frame';
   frame.setAttribute('allow', 'fullscreen; gamepad');
   frame.allowFullscreen = true;
@@ -102,6 +102,7 @@ export function renderWorld(ctx) {
         focusPlaceId:focus.placeId ?? ctx.state.focusPlaceId, effect:focus.effect,
         token:ctx.token,
         look:ctx.look || '',
+        gender:ctx.gender || 'boy',
         items:ctx.items || [],
         session:ctx.session || '',
       });

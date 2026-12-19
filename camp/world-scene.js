@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { gridRaycast } from '../js/camera-math.js';
-import { groundHeight, terrainHeight, PRAYER } from '../js/map.js';
+import { groundHeight, terrainHeight, waterSurfaceY, PRAYER } from '../js/map.js';
 import { corridorCellAt } from '../js/trails-layout.js';
 import { buildTerrain } from '../js/scene/terrain.js';
 import { buildStructures, occluders, faders, animators } from '../js/scene/structures.js';
@@ -168,7 +168,11 @@ export async function buildCampScene(canvas, camera, player, initial, running, s
           falls.mat.uniforms.uTime.value=t;
           for (const animate of animators) animate(t);
         }
-        if (player.air) {
+        if (player.swimming) {
+          // 물속에서는 발 기준점을 수면 높이에 두고, 아바타가 몸을 수면 아래로 잠근 채 둥실 뜬다.
+          drawnPlayer.y=waterSurfaceY(player.x,player.z) ?? surfaceAt(player.x,player.z);
+          lastX=undefined;
+        } else if (player.air) {
           drawnPlayer.y=player.y;
           lastX=undefined;
         } else if (player.x!==lastX || player.z!==lastZ || building) {

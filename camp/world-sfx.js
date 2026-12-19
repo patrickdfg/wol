@@ -117,3 +117,59 @@ export function playMissBlip() {
   tone(ac, 392.00, 0.00, 0.12, 'sine', 0.10); // G4
   tone(ac, 311.13, 0.11, 0.22, 'sine', 0.10); // Eb4
 }
+
+// ── 물놀이(수영) 효과음: 외부 음원 없이 짧은 노이즈를 걸러 물소리를 만든다 ──
+function splashNoise(ac, at, dur, peak, freq, q = 1) {
+  const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const k = 1 - i / len;
+    data[i] = (Math.random() * 2 - 1) * k * k;
+  }
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const filter = ac.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(freq, ac.currentTime + at);
+  filter.Q.value = q;
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(peak, ac.currentTime + at);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + at + dur);
+  src.connect(filter).connect(gain).connect(ac.destination);
+  src.start(ac.currentTime + at);
+  src.stop(ac.currentTime + at + dur + 0.02);
+}
+
+/** 물에 풍덩: 낮게 잠기는 '풍' + 지글거리는 물보라 */
+export function playSplash() {
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const osc = ac.createOscillator(), gain = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(250, t);
+  osc.frequency.exponentialRampToValueAtTime(76, t + 0.16);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+  osc.connect(gain).connect(ac.destination);
+  osc.start(t); osc.stop(t + 0.26);
+  splashNoise(ac, 0, 0.26, 0.075, 1500, 0.7);
+  splashNoise(ac, 0.05, 0.32, 0.05, 900, 1.1);
+}
+
+/** 헤엄칠 때 가볍게 첨벙 */
+export function playStroke() {
+  const ac = audio();
+  if (!ac) return;
+  splashNoise(ac, 0, 0.15, 0.032, 1100 + Math.random() * 600, 1.3);
+  tone(ac, 560 + Math.random() * 120, 0.02, 0.09, 'sine', 0.018);
+}
+
+/** 물가로 나올 때 짧게 철벅 */
+export function playSwimExit() {
+  const ac = audio();
+  if (!ac) return;
+  splashNoise(ac, 0, 0.2, 0.045, 1250, 0.9);
+}

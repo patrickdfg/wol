@@ -1,7 +1,7 @@
 // 내 캐릭터 조작: 키보드(WASD)·화면 누르기·가상 조이스틱, 카메라(3인칭·1인칭·따라가기·자유 관람)
 import * as THREE from 'three';
 import { ANIM } from './protocol.js';
-import { groundHeight, resolveMove, SPAWN, LAKE, pondEdge } from './map.js';
+import { groundHeight, resolveMove, swimResolveMove, inWater, waterSurfaceY, SPAWN } from './map.js';
 import {
   FIRST,
   FREE,
@@ -34,6 +34,10 @@ const WALK = 3.8;
 const RUN = 7.5;
 const GRAVITY = 20;
 const JUMP_V = 6.4;
+// 수영(캠프 플레이어만): 걷기보다 조금 느리게 헤엄친다. SWIM_SINK 는 물에 떠 있을 때 발 기준점이 수면 아래로 내려가는 깊이(시선·카메라 기준).
+const SWIM_WALK = 2.9;
+const SWIM_RUN = 5.6;
+const SWIM_SINK = 1.02;
 
 export class LocalPlayer {
   constructor(camera, canvas, { onTapGround, isTyping } = {}) {
@@ -54,6 +58,11 @@ export class LocalPlayer {
     this.moveTarget = null;
     this.stuckT = 0;
     this.enabled = false;
+    // 캠프 플레이어만 물속 수영을 켠다(CampPlayer 가 canSwim = true). 기본은 꺼짐이라 NPC·일반 월드는 그대로다.
+    this.canSwim = false;
+    this.swimming = false;
+    this.strokeT = 0;
+    this.onSwim = null;
 
     this.keys = new Set();
     this.runToggle = false;
@@ -104,6 +113,8 @@ export class LocalPlayer {
     this.y = groundHeight(x, z);
     this.vy = 0;
     this.air = false;
+    this.swimming = false;
+    this.strokeT = 0;
     this.rot = rot;
     this.moveTarget = null;
     this.focus.set(x, this.y + 1.35, z);
@@ -148,7 +159,7 @@ export class LocalPlayer {
   }
 
   jump() {
-    if (this.air || !this.enabled) return;
+    if (this.air || this.swimming || !this.enabled) return;
     this.vy = JUMP_V;
     this.air = true;
     this.stateAnim = ANIM.IDLE;
@@ -741,7 +752,7 @@ export class LocalPlayer {
     } else mag = 0;
 
     const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.runToggle || (this.joy.active && Math.hypot(this.joy.x, this.joy.y) > 0.92) || (this.moveTarget && Math.hypot(this.moveTarget.x - this.x, this.moveTarget.z - this.z) > 25);
-    const want = mag * (running ? RUN : WALK);
+    const want = mag * (this.swimming ? (running ? SWIM_RUN : SWIM_WALK) : (running ? RUN : WALK));
     this.speed = damp(this.speed, want, 10, dt);
     if (mag > 0) this.stateAnim = ANIM.IDLE;
 
@@ -749,7 +760,7 @@ export class LocalPlayer {
       if (mag > 0) this.rot = angleDamp(this.rot, Math.atan2(dirX, dirZ), 12, dt);
       const mx = Math.sin(this.rot) * this.speed * dt;
       const mz = Math.cos(this.rot) * this.speed * dt;
-      const [nx, nz] = resolveMove(this.x, this.z, this.x + mx, this.z + mz);
+      const [nx, nz] = (this.canSwim ? swimResolveMove : resolveMove)(this.x, this.z, this.x + mx, this.z + mz);
       const progressed = Math.hypot(nx - this.x, nz - this.z);
       if (this.moveTarget) {
         // 막혀서 못 가면 멈춤
@@ -761,8 +772,19 @@ export class LocalPlayer {
       this.z = nz;
     }
 
+    // 물속(캠프 플레이어만): 수면 높이를 기준으로 둥실 뜨고, 물가로 나오면 걷기로 돌아간다.
+    const nowSwimming = this.canSwim && inWater(this.x, this.z);
+    if (nowSwimming !== this.swimming) {
+      this.swimming = nowSwimming;
+      this.air = false;
+      this.vy = 0;
+      this.strokeT = 0;
+      this.onSwim?.(nowSwimming ? 'enter' : 'exit');
+    }
+    const waterY = nowSwimming ? waterSurfaceY(this.x, this.z) : null;
+
     // 높이
-    const gy = groundHeight(this.x, this.z);
+    const gy = nowSwimming ? waterY - SWIM_SINK : groundHeight(this.x, this.z);
     if (this.air) {
       this.vy -= GRAVITY * dt;
       this.y += this.vy * dt;
@@ -771,14 +793,23 @@ export class LocalPlayer {
         this.vy = 0;
         this.air = false;
       }
-    } else if (gy < this.y - 0.9) {
+    } else if (!nowSwimming && gy < this.y - 0.9) {
       this.air = true;
       this.vy = 0;
     } else {
-      this.y = damp(this.y, gy, 22, dt);
+      this.y = damp(this.y, gy, nowSwimming ? 7 : 22, dt);
     }
 
-    if (this.air) this.anim = ANIM.AIR;
+    if (nowSwimming) {
+      this.anim = ANIM.SWIM;
+      this.stateAnim = ANIM.IDLE;
+      // 헤엄칠 때만 가끔 가볍게 첨벙(소리). 가만히 떠 있으면 조용하다.
+      if (this.speed > 0.7) {
+        this.strokeT += dt;
+        if (this.strokeT >= 0.62) { this.strokeT = 0; this.onSwim?.('stroke'); }
+      } else this.strokeT = 0;
+    }
+    else if (this.air) this.anim = ANIM.AIR;
     else if (this.speed > 0.4) this.anim = this.speed > (WALK + RUN) / 2 ? ANIM.RUN : ANIM.WALK;
     else this.anim = this.stateAnim;
 
@@ -857,7 +888,8 @@ export class LocalPlayer {
 /** 카메라가 내려갈 수 있는 바닥: 땅(계단·마루 포함)과 월명호 수면 가운데 높은 쪽 — 물속에서 올려다보는 화면이 되지 않게 */
 function cameraFloor(x, z) {
   const h = groundHeight(x, z);
-  return h < LAKE.water && pondEdge(x, z) < 0 ? LAKE.water : h;
+  const w = waterSurfaceY(x, z);
+  return w !== null && h < w ? w : h;
 }
 
 const _m = new THREE.Matrix4();

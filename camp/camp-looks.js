@@ -13,6 +13,21 @@ export function lookById(id) {
   return CAMP_LOOKS.find(l => l.id === id) || null;
 }
 
+// 캐릭터 모습(남자/여자) — 입장 화면·꾸미기 패널·3D 아바타(camp-avatar.js)·방(look 메시지 gender)이 같은 id 를 쓴다.
+export const CAMP_GENDERS = Object.freeze([
+  { id: 'boy', name: '남자', icon: '👦' },
+  { id: 'girl', name: '여자', icon: '👧' }
+]);
+export const DEFAULT_GENDER = 'boy';
+export function genderById(id) {
+  return CAMP_GENDERS.find(g => g.id === id) || null;
+}
+/** 서버(wol-camp-core.js sanitizeGender)와 같은 규칙: 'boy' | 'girl' 만 통과, 나머지는 기본(남자) */
+export function sanitizeGender(raw) {
+  const id = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return genderById(id) ? id : DEFAULT_GENDER;
+}
+
 // 3D 장식(js/scene/camp-rewards.js 의 decorate)이 아는 아이템 id 와 순서 그대로다.
 // 옷 색(CAMP_LOOKS) 6종은 0점부터 무료이고, 3D 장식(CAMP_ITEMS)은 점수를 모으면 차례로 열린다.
 export const CAMP_ITEMS = Object.freeze([

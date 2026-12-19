@@ -1128,6 +1128,21 @@ export function inWater(x, z) {
   return Math.hypot(x - POOL.x, z - POOL.z) < POOL.r - 0.6;
 }
 
+/**
+ * 물 위 표면의 높이. 물속이 아니면 null.
+ * 캠프 플레이어가 물에 들어갔을 때 몸을 띄우는 기준면이다(호수·수영장·성령폭포 아래 소·오아시스).
+ * inWater 와 같은 판정 순서를 쓴다.
+ */
+export function waterSurfaceY(x, z) {
+  if (inB(spiritPoolBox, x, z) && inPoly(BANQUET_POOL.outline, x, z)) return BANQUET_POOL.water;
+  if (Math.abs(x - OASIS.x) < 8 && Math.abs(z - OASIS.z) < 8 && inPoly(OASIS_BOWL.rim, x, z)) return OASIS_BOWL.water;
+  if (pondEdge(x, z) < -0.8 && !onBridge(x, z)) return LAKE.water;
+  if (x > SPILLWAY.start && x < SPILLWAY.end && Math.abs(z - POOL.z) < SPILLWAY.halfWidth - 0.25)
+    return onFallBridge(x, z) ? null : spillLevel(x);
+  if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r - 0.6) return POOL.water;
+  return null;
+}
+
 const WALK = BOUNDARY;
 /** 걸어다닐 수 있는 곳: 월명동 경계 + 30m, 그리고 경계 밖으로 나가는 성령길·성자길의 통로(중심선에서 TRAIL_CORRIDOR) */
 export function inWorld(x, z) {
@@ -1168,6 +1183,23 @@ export function resolveMove(px, pz, x, z) {
   let [nx, nz] = pushOut(x, z);
   if (ok(nx, nz)) return [nx, nz];
   // 물가·경계에서는 따라 미끄러지듯 이동
+  [nx, nz] = pushOut(x, pz);
+  if (ok(nx, nz)) return [nx, nz];
+  [nx, nz] = pushOut(px, z);
+  if (ok(nx, nz)) return [nx, nz];
+  return [px, pz];
+}
+
+/**
+ * 캠프 플레이어 전용 수영 이동 판정: 물속으로도 걸어 들어갈 수 있다.
+ * 세계 경계(inWorld)와 장애물(pushOut)은 그대로 막는다.
+ * NPC 경로·별·스폰이 쓰는 resolveMove/inWater 는 바꾸지 않는다.
+ */
+export function swimResolveMove(px, pz, x, z) {
+  const ok = (a, b) => inWorld(a, b);
+  let [nx, nz] = pushOut(x, z);
+  if (ok(nx, nz)) return [nx, nz];
+  // 경계에서는 따라 미끄러지듯 이동
   [nx, nz] = pushOut(x, pz);
   if (ok(nx, nz)) return [nx, nz];
   [nx, nz] = pushOut(px, z);

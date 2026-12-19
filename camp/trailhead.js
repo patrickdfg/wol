@@ -74,7 +74,7 @@ export function renderCampHome(ctx) {
   const hero=el('section',null,'home-photo valley');
   const sky=el('div',null,'valley-art');
   const words=el('div',null,'valley-copy');
-  const tag=el('span','2027 SS  영성캠프','trail-kicker');
+  const tag=el('span','온라인 월명동','trail-kicker');
   const title=el('h2','월명동 탐방');
   const subtitle=el('p','열 곳의 이야기를 따라 자연성전을 걸어 보세요.');
   const go=button('탐방 시작 →',()=>ctx.open('world'),'sun-button');
@@ -146,7 +146,7 @@ export function decorateQuestDialog({modal,title,details,buttons,hint,state,open
   const content=el('div',null,'briefing');
   content.append(title,hint,details,buttons);
   modal.replaceChildren(art,content);
-  if(demo)tag.textContent='SS 영성캠프  ·  자유 체험';
+  if(demo)tag.textContent='온라인 월명동  ·  자유 체험';
   summary.then(m=>{
     if(!modal.isConnected)return;
     const q=choose(state,m);

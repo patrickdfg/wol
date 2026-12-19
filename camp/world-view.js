@@ -8,8 +8,8 @@ import { playCaptureChime } from './world-chime.js';
 import { animalPosition } from '../js/scene/camp-orbit.js';
 import { createCampRoom } from './world-net.js';
 import { HIDE_LEGACY_QUESTS } from './config.js';
-import { CAMP_LOOKS, CAMP_ITEMS, ITEM_UNLOCK_SCORES, lookById, sanitizeItems, itemById } from './camp-looks.js';
-import { unlockSfx, playStarChime, playGoldenChime, playStampChime, playUnlockFanfare, playMissBlip } from './world-sfx.js';
+import { CAMP_LOOKS, CAMP_ITEMS, CAMP_GENDERS, ITEM_UNLOCK_SCORES, lookById, sanitizeItems, itemById, sanitizeGender } from './camp-looks.js';
+import { unlockSfx, playStarChime, playGoldenChime, playStampChime, playUnlockFanfare, playMissBlip, playSplash, playStroke, playSwimExit } from './world-sfx.js';
 import { updateCampLook } from './entry.js';
 import { STONE_GUIDES, stoneGuideAt, stoneGuideByPlace } from './stone-guides.js';
 import { toggleGuideAudio, onGuideAudioChange } from './guide-audio.js';
@@ -36,7 +36,7 @@ const icons={
 };
 const icon=name=>`<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 const ui = `<main>
-  <h1 class="sr">월명동 탐방</h1>
+  <h1 class="sr">온라인 월명동</h1>
   <header class="hud-pills" role="toolbar" aria-label="캠프 메뉴">
     <button type="button" class="hud-pill" id="tab-home" aria-label="캠프 홈" title="캠프 홈">${icon('home')}</button>
     <button type="button" class="hud-pill" id="tab-missions" aria-label="미션" title="미션" aria-controls="camp-dock" aria-expanded="false">${icon('flag')}</button>
@@ -160,13 +160,16 @@ const ui = `<main>
 const $ = id => document.getElementById(id);
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase,token,look,items,session}) {
+window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase,token,look,gender,items,session}) {
   initial.assetApi=api;
   let myLook=lookById(look)?look:'';
+  let myGender=sanitizeGender(gender);
   let myItems=sanitizeItems(items);
   const mySession=session||'';
   initial.look=myLook;
+  initial.gender=myGender;
   initial.equipment=myItems;
+  document.title='온라인 월명동';
   document.body.innerHTML=ui;
   if (HIDE_LEGACY_QUESTS) document.body.classList.add('hide-legacy-quests');
   let alive=true, ready=false, fallback=false, parked=false, leaving=false, busy=false;
@@ -179,20 +182,26 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   const player=new CampPlayer(camera,canvas,{isTyping:e=>e.target?.matches?.('select,input,button,summary'),
     onTapGround:()=>{if (walking || search) {stopWalking();status('직접 이동합니다.',true);}}});
   player.enableCameraModes();
+  // 물에 들어가고 나올 때·헤엄칠 때 나는 물소리(캠프 월드에서만 수영한다 — CampPlayer.canSwim)
+  player.onSwim=kind=>{
+    if(kind==='enter') playSplash();
+    else if(kind==='exit') playSwimExit();
+    else if(kind==='stroke') playStroke();
+  };
   player.setPosition(position.x,position.z,position.rot);
   player.faceCameraBehind();
   player.bindJoystick($('stick'),$('stick').firstElementChild);
   // 실시간 멀티플레이 방: 다른 사람 위치·채팅·미션(레이스)을 WebSocket 으로 주고받는다.
   const netPeers=new Map(); let netDirty=false, netOnline=null, netSentAt=0, netLastX=player.x, netLastZ=player.z, lastNetRefresh=0;
   let netMissions=null, activeMissionId=null;
-  const netState=s=>({...s, look:myLook, equipment:myItems, online:netOnline ?? s.online ?? null, peers:[...netPeers.values()]});
-  const net=createCampRoom({ token, name:initial.nickname, look:myLook, items:myItems, session:mySession, hooks:{
+  const netState=s=>({...s, look:myLook, gender:myGender, equipment:myItems, online:netOnline ?? s.online ?? null, peers:[...netPeers.values()]});
+  const net=createCampRoom({ token, name:initial.nickname, look:myLook, gender:myGender, items:myItems, session:mySession, hooks:{
     onMissions:list=>{ netMissions=list; scene?.setMissions(list); if(activeMissionId) scene?.setActiveMission(activeMissionId); },
     onActiveMission:id=>{ activeMissionId=id; scene?.setActiveMission(id); },
     getPosition:()=>({x:player.x,z:player.z,rot:player.rot,anim:player.anim}),
     onPeers:list=>{
       netPeers.clear();
-      for(const p of list) netPeers.set(p.id,{id:p.id,nickname:p.name,look:p.look||'',x:p.x,z:p.z,rot:p.rot||0,anim:p.anim||0,equipment:Array.isArray(p.items)?p.items:[]});
+      for(const p of list) netPeers.set(p.id,{id:p.id,nickname:p.name,look:p.look||'',gender:p.gender||'boy',x:p.x,z:p.z,rot:p.rot||0,anim:p.anim||0,equipment:Array.isArray(p.items)?p.items:[]});
       netDirty=true;
     },
     onOnline:n=>{ netOnline=n; state.online=n; updateHud(); },
@@ -756,6 +765,19 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   sprintButton.onclick=()=>setSprint(!player.runToggle);
   // ── 인월드 꾸미기(옷 색·아이템) 패널 — 바꾸면 내 아바타·저장값·방 안 모두에 바로 반영된다 ──
   const decorateButton=$('tab-decorate'), decoratePanel=$('decorate-panel'), decorateBody=$('decorate-body');
+  // 캐릭터 남자/여자 — 누르면 그 자리에서 바로 바뀐다(내 아바타·저장값·방 안 모두).
+  const decorateGenderGrid=document.createElement('div'); decorateGenderGrid.className='decorate-genders';
+  decorateGenderGrid.setAttribute('role','radiogroup'); decorateGenderGrid.setAttribute('aria-label','캐릭터 남자 여자');
+  const genderButtons=CAMP_GENDERS.map(g=>{
+    const b=document.createElement('button'); b.type='button'; b.className='decorate-gender'; b.dataset.gender=g.id;
+    b.setAttribute('role','radio'); b.setAttribute('aria-label',g.name);
+    const ic=document.createElement('span'); ic.className='decorate-gender-icon'; ic.textContent=g.icon; ic.setAttribute('aria-hidden','true');
+    const nm=document.createElement('span'); nm.textContent=g.name;
+    b.append(ic,nm);
+    b.addEventListener('click',()=>applyGender(g.id));
+    return b;
+  });
+  decorateGenderGrid.append(...genderButtons);
   const decorateLookGrid=document.createElement('div'); decorateLookGrid.className='decorate-looks';
   decorateLookGrid.setAttribute('role','radiogroup'); decorateLookGrid.setAttribute('aria-label','옷 색');
   const lookButtons=CAMP_LOOKS.map(l=>{
@@ -788,11 +810,13 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     return b;
   });
   decorateItemGrid.append(...itemButtons);
+  const decorateGenderTitle=document.createElement('h3'); decorateGenderTitle.textContent='캐릭터 (남자 / 여자)';
   const decorateLookTitle=document.createElement('h3'); decorateLookTitle.textContent='옷 색 (언제나 무료)';
   const decorateItemTitle=document.createElement('h3'); decorateItemTitle.textContent='꾸미기 아이템 (점수로 열려요)';
-  decorateBody.append(decorateLookTitle,decorateLookGrid,decorateItemTitle,decorateItemGrid);
+  decorateBody.append(decorateGenderTitle,decorateGenderGrid,decorateLookTitle,decorateLookGrid,decorateItemTitle,decorateItemGrid);
   function syncDecoratePanel(){
     const active=myLook||'pine';
+    for(const b of genderButtons){const on=b.dataset.gender===myGender;b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));}
     for(const b of lookButtons){const on=b.dataset.look===active;b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));}
     const score=Math.max(0,Math.round(Number(game?.score)||0));
     const unlocked=new Set(game?.unlockedItems||[]);
@@ -813,9 +837,19 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     myLook=lookById(nextLook)?nextLook:(myLook||'pine');
     const unlocked=new Set(game?.unlockedItems||[]);
     myItems=sanitizeItems(nextItems).filter(id=>!gameReady || unlocked.has(id));
-    initial.look=myLook; initial.equipment=myItems;
-    updateCampLook({look:myLook,items:myItems});
-    net.setLook(myLook,myItems);
+    initial.look=myLook; initial.gender=myGender; initial.equipment=myItems;
+    updateCampLook({look:myLook,gender:myGender,items:myItems});
+    net.setLook(myLook,myItems,myGender);
+    if(scene) scene.refresh(netState(state));
+    syncDecoratePanel();
+  }
+  function applyGender(nextGender){
+    const g=sanitizeGender(nextGender);
+    if(g===myGender) return;
+    myGender=g;
+    initial.gender=myGender;
+    updateCampLook({look:myLook,gender:myGender,items:myItems});
+    net.setLook(myLook,myItems,myGender);
     if(scene) scene.refresh(netState(state));
     syncDecoratePanel();
   }

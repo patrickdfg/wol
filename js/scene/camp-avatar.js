@@ -55,12 +55,14 @@ export function campLabel(text,style) {
   return sprite;
 }
 
-function face(a,style) {
+function face(a,style,gender) {
   const teacher=style==='teacher',angel=style==='angel';
+  // 입장 화면·꾸미기에서 고른 남자(boy)/여자(girl) — 일반 참가자(mine/peer)에게만 적용한다.
+  const girl=gender==='girl' && (style==='mine' || style==='peer');
   const base=angel?'#a76534':teacher?'#332930':hair;
   const lock=angel?'#d69952':teacher?'#46353a':chestnut;
   const head=a.headPivot;
-  art(head,'face-'+style,({shape,oval,box,rim,add})=>{
+  art(head,'face-'+style+(girl?'-girl':''),({shape,oval,box,rim,add})=>{
     shape(skin,[[.018,0,0,0,.035],[.038,.137,.148,0,.042],[.092,.236,.2,0,.047],
       [.19,.298,.258,0,.023],[.29,.31,.285],[.42,.284,.239],[.515,.17,.17],[.54,0,0]],24);
     for(const s of sides) {
@@ -95,6 +97,23 @@ function face(a,style) {
         [.49,w,.082,x+dx*.69,z-.032],[.56,w*.8,.078,x+dx*.89,z-.098],[.616,0,0,x+dx,z-.19]],12);
     }
     shape(lock,[[.537,.092,.079,0,-.042],[.626,.063,.067,.025,-.02],[.681,.031,.038,.082,.003],[.704,0,0,.15,.019]]);
+    if (girl) {
+      // 여자 캐릭터: 어깨까지 흐르는 뒷머리 + 양갈래(트윈테일) + 분홍 리본
+      shape(lock,[[-.05,.15,.07,0,-.245],[.05,.225,.092,0,-.262],[.22,.285,.118,0,-.262],[.42,.30,.132,0,-.215],[.56,.22,.108,0,-.115]],16);
+      for (const s of sides) {
+        shape(lock,[[.02,.05,.05,s*.385,-.15],[.10,.082,.078,s*.40,-.152],[.26,.098,.09,s*.378,-.17],[.40,.066,.058,s*.31,-.185]],12);
+        oval(lock,s*.40,.075,-.15,.082,.068,.076);
+        // 양갈래를 묶은 분홍 리본
+        oval('#ff8fb0',s*.298,.398,-.166,.072,.048,.036,0,0,s*.5);
+        oval('#ffd0dc',s*.292,.402,-.19,.045,.03,.023,0,0,s*.5);
+        oval(honey,s*.298,.394,-.178,.021,.021,.021);
+      }
+      // 정수리 왼쪽 나비 리본
+      oval('#ff8fb0',-.152,.596,-.04,.086,.054,.042,0,0,-.5);
+      oval('#ff8fb0',-.052,.582,-.05,.076,.05,.04,0,0,.5);
+      oval('#ffd0dc',-.102,.612,-.02,.036,.036,.03);
+      oval(honey,-.102,.596,-.004,.023,.023,.023);
+    }
     if (style==='mine') {
       oval(jade,-.243,.372,-.298,.041,.085,.017,0,.62,.86);
       oval('#5bae84',-.195,.401,-.326,.036,.072,.017,0,.62,-.18);
@@ -102,11 +121,13 @@ function face(a,style) {
     }
   });
   a.eyes=group(head,0,.226,0);
-  art(a.eyes,'camp-eyes',({oval})=>{
+  art(a.eyes,'camp-eyes'+(girl?'-girl':''),({oval})=>{
     for(const s of sides) {
       oval('#311f24',s*.113,0,.268,.034,.05,.022,0,s*.33);
       oval('#95553a',s*.115,-.019,.286,.018,.016,.007,0,s*.33);
       oval(white,s*.113-.01,.018,.288,.012,.013,.007);
+      // 여자 캐릭터는 속눈썹을 살짝 올려 또렷하게
+      if (girl) oval('#311f24',s*.146,.031,.256,.02,.009,.008,0,s*.5,s*.55);
     }
   });
 }
@@ -248,11 +269,12 @@ function emblem(a,spirit) {
 
 // Avatar의 입력·동기화·감정 표현은 유지하고, 캠프 프레임에만 전용 관절과 의상을 입힌다.
 export class CampAvatar extends Avatar {
-  constructor(id,name,style,look=null) {
+  constructor(id,name,style,look=null,gender=null) {
     super({id,name:'',color:pine,isMe:style==='mine'});
     this.style=style;
-    // 입장 화면에서 고른 캐릭터(옷 색) — 일반 참가자(mine/peer)에게만 입힌다.
+    // 입장 화면에서 고른 캐릭터(옷 색·남자/여자) — 일반 참가자(mine/peer)에게만 입힌다.
     this.look=look||null;
+    this.gender=gender==='girl' ? 'girl' : 'boy';
     const lookCoat=(style==='mine'||style==='peer') ? (lookById(look)?.coat || null) : null;
     this.setProfile(name);
     this.hips.clear();
@@ -273,6 +295,18 @@ export class CampAvatar extends Avatar {
     this.blob.material.polygonOffsetFactor=-3;
     this.blob.position.z=-.035;
     this.blob.raycast=()=>{};
+    // 물에 떴을 때 발밑에 번지는 잔잔한 물결 링(수영 중에만 보인다)
+    this.ripples=[];
+    if (style==='mine' || style==='peer') {
+      const ringGeo=new THREE.RingGeometry(.52,.60,40).rotateX(-Math.PI/2);
+      for (let i=0;i<3;i++) {
+        const mat=new THREE.MeshBasicMaterial({color:'#f2fff9',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
+        const ring=new THREE.Mesh(ringGeo,mat);
+        ring.position.y=.02; ring.visible=false; ring.renderOrder=2; ring.raycast=()=>{};
+        this.root.add(ring);
+        this.ripples.push(ring);
+      }
+    }
     if (style==='god' || style==='spirit') emblem(this,style==='spirit');
     else if (style==='sign') {
       this.signFallback=art(this.hips,'camp-sign',({box,star})=>{
@@ -282,7 +316,7 @@ export class CampAvatar extends Avatar {
         star(honey,0,.664,.097,.154);
       });
     } else {
-      face(this,style);
+      face(this,style,this.gender);
       clothes(this,style,lookCoat);
     }
   }
@@ -305,8 +339,9 @@ export class CampAvatar extends Avatar {
     if (this.label) {
       const d=cam.distanceTo(this.pos);
       const h=this.label.userData.baseHeight*THREE.MathUtils.clamp(d/7.75,.49,3.4)/scale;
+      const swim=this.anim===ANIM.SWIM;
       const lower=this.anim===ANIM.SIT ? .32:this.anim===ANIM.PRAY ? .22:0;
-      const top=this.style==='sign'?1.53:this.symbol?1.61:this.wings?1.99:this.crowned?2.01:1.83;
+      const top=swim ? .84 : this.style==='sign'?1.53:this.symbol?1.61:this.wings?1.99:this.crowned?2.01:1.83;
       this.label.scale.set(h*this.label.userData.aspect,h,1);
       this.label.position.y=top+h*.71-lower;
     }
@@ -324,6 +359,10 @@ export class CampAvatar extends Avatar {
       return;
     }
     super.animate(dt,dist);
+    const swim=this.anim===ANIM.SWIM;
+    this.blob.visible=!swim;
+    if (swim) { this.swimPose(dt,t); return; }
+    for (const ring of this.ripples) ring.visible=false;
     const run=this.anim===ANIM.RUN;
     const moving=(run || this.anim===ANIM.WALK) && this.speed>.25;
     const posed=[ANIM.PRAY,ANIM.SIT,ANIM.AIR].includes(this.anim);
@@ -376,6 +415,54 @@ export class CampAvatar extends Avatar {
     if(this.cape) {
       this.cape.rotation.x=.12+.26*stride+b*.047+.062*swing;
       this.cape.rotation.z=.057*swing;
+    }
+  }
+  // 수영 자세: 몸을 앞으로 기울여 엎드려 뜨고(머리·어깨는 수면 위), 나아가면 팔을 번갈아 휘젓고 다리로 물을 찬다.
+  swimPose(dt,t) {
+    const moving=this.speed>.35;
+    if(!this.reduced && moving) this.phase+=dt*5.4;
+    const s=this.reduced?0:Math.sin(this.phase);
+    const bob=this.reduced?0:Math.sin(t*2.3+this.id)*.035;
+    this.stride=0;
+    this.hips.rotation.set(.98,0,0);
+    this.hips.position.set(0,-.215+bob,0);
+    this.torso.rotation.set(0,0,0);
+    this.torso.position.y=0;
+    this.headPivot.rotation.set(-.72,0,0);
+    for (let i=0;i<2;i++) {
+      const side=sides[i], arm=i?this.armR:this.armL, elbow=this.elbows[i];
+      const leg=i?this.legR:this.legL, knee=this.knees[i], boot=this.boots[i];
+      if (moving) {
+        // 팔: 좌우가 반대 위상으로 앞으로 뻗었다가 뒤로 젓는 자유형 동작
+        const sw=side*s;
+        arm.rotation.set(-.16+sw*.46,0,side*(2.38+sw*.42));
+        elbow.rotation.x=-.22-Math.max(0,sw)*.62;
+        // 다리: 엇갈린 발차기
+        const kick=this.reduced?0:Math.sin(this.phase*2+(side>0?Math.PI:0));
+        leg.rotation.x=-.10+kick*.36;
+        knee.rotation.x=.26+Math.max(0,kick)*.34;
+        boot.rotation.x=-.22;
+      } else {
+        // 가만히 떠 있을 때: 팔을 옆으로 벌려 물을 가르며 둥실
+        arm.rotation.set(-.12,0,side*(1.32+bob*2.4));
+        elbow.rotation.x=-.52;
+        const drift=this.reduced?0:Math.sin(t*2.1+side)*.22;
+        leg.rotation.x=-.30+drift;
+        knee.rotation.x=.52;
+        boot.rotation.x=-.2;
+      }
+    }
+    if(this.hand) this.hand.rotation.x=-this.armR.rotation.x-this.elbows[1].rotation.x;
+    if(this.cape) { this.cape.rotation.x=.34+bob*.8; this.cape.rotation.z=0; }
+    // 수면 위 물결 링: 몸 주변에서 바깥으로 퍼지며 옅어진다
+    for (let i=0;i<this.ripples.length;i++) {
+      const ring=this.ripples[i];
+      const p=this.reduced ? (i?.35:.12) : ((t*.82+i/3)%1);
+      const size=.55+p*1.15;
+      ring.visible=true;
+      ring.position.set(0,.02,moving?.10:0);
+      ring.scale.set(size,1,size);
+      ring.material.opacity=(this.reduced?.3:(1-p)*(1-p))*(moving?.62:.34);
     }
   }
 }

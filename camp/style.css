@@ -197,6 +197,14 @@ html.hide-legacy-quests .world-shell:not(.wide) .world-bar {display:none!importa
 .camp-entry-hint {margin:0;font-size:.9rem;color:var(--muted);line-height:1.45}
 .camp-entry-field {display:grid;gap:5px;font-size:.82rem;font-weight:700;color:var(--deep);margin-top:2px}
 .camp-entry-field input {font-size:1.05rem;font-weight:700}
+.camp-entry-genders {border:0;padding:0;margin:2px 0 0;display:grid;gap:6px;min-width:0}
+.camp-entry-genders legend {font-size:.82rem;font-weight:700;color:var(--deep);padding:0;margin-bottom:5px}
+.gender-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gender-pill {display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 8px;min-height:44px;border-radius:999px;
+  border:2px solid var(--line);background:#f6f8f1;color:var(--ink);font-size:.95rem;font-weight:800}
+.gender-pill .gender-icon {font-size:1.15rem;line-height:1}
+.gender-pill:hover:enabled {border-color:#8fbf9f}
+.gender-pill.selected {border-color:#c9972f;background:#fff6dd;box-shadow:0 0 0 2px #e8c87266}
 .camp-entry-looks {border:0;padding:0;margin:2px 0 0;display:grid;gap:6px;min-width:0}
 .camp-entry-looks legend {font-size:.82rem;font-weight:700;color:var(--deep);padding:0;margin-bottom:5px}
 .look-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

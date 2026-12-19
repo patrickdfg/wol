@@ -10,6 +10,8 @@ export class CampPlayer extends LocalPlayer {
     super(camera,canvas,options);
     this.dist=this.distTarget=START_DISTANCE;
     this.pitch=START_PITCH;
+    // 캠프 월드에서만 호수·수영장·성령폭포 소·오아시스 물속을 헤엄쳐 다닐 수 있다(일반 월드는 그대로).
+    this.canSwim=true;
 
     // 메뉴를 사용한 뒤에도 무대를 다시 누르면 방향키와 확대 키가 무대로 돌아온다.
     canvas.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}));

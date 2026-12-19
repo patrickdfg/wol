@@ -1,7 +1,7 @@
 // 캠프 입장 화면: 이름·캐릭터(옷 색)·꾸미기 아이템·PIN 4자리를 정해 localStorage 에 저장하고, 그 값을 이름·캐릭터로 방에 보낸다.
 // 이미 저장된 사람은 다시 묻지 않는다. 주소에 ?name=이름 이 있으면 이름 칸에 미리 채워 준다.
 // 이름 보호(PIN): 서버(codemaru.kr/api/camp/name-auth)가 이름별로 PIN 해시와 기기 세션 토큰을 보관한다.
-import { CAMP_LOOKS, CAMP_ITEMS, ITEM_UNLOCK_SCORES, DEFAULT_LOOK, lookById, sanitizeItems } from './camp-looks.js';
+import { CAMP_LOOKS, CAMP_ITEMS, CAMP_GENDERS, ITEM_UNLOCK_SCORES, DEFAULT_LOOK, lookById, sanitizeItems, sanitizeGender } from './camp-looks.js';
 import { campApiUrl } from './config.js';
 
 const STORAGE_KEY = 'ss-camp.profile.v1';
@@ -21,6 +21,7 @@ function normalizeProfile(p) {
   return {
     name: cleanName(p.name),
     look: lookById(p.look) ? p.look : DEFAULT_LOOK,
+    gender: sanitizeGender(p.gender),
     items: sanitizeItems(p.items),
     pin: /^\d{4}$/.test(String(p.pin || '')) ? String(p.pin) : '',
     session: typeof p.session === 'string' ? p.session : '',
@@ -43,13 +44,14 @@ export function saveCampProfile(profile) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch { /* 저장 못 해도 이번 방문은 진행 */ }
 }
 
-/** 월드 꾸미기 패널에서 옷 색·아이템을 바꾸면 저장된 입장 정보에도 바로 반영한다 */
-export function updateCampLook({ look, items }) {
+/** 월드 꾸미기 패널에서 옷 색·남자/여자·아이템을 바꾸면 저장된 입장 정보에도 바로 반영한다 */
+export function updateCampLook({ look, items, gender }) {
   const cur = loadCampProfile();
   if (!cur) return null;
   const next = {
     ...cur,
     look: lookById(look) ? look : cur.look,
+    gender: gender === undefined ? cur.gender : sanitizeGender(gender),
     items: items === undefined ? cur.items : sanitizeItems(items)
   };
   saveCampProfile(next);
@@ -111,7 +113,7 @@ export function ensureCampProfile({ nameParam = '', preset = null, message = '' 
     form.id = 'camp-entry-form';
     form.noValidate = false;
 
-    const eyebrow = document.createElement('small'); eyebrow.className = 'camp-entry-eyebrow'; eyebrow.textContent = '온라인 월명동 · 공개 체험';
+    const eyebrow = document.createElement('small'); eyebrow.className = 'camp-entry-eyebrow'; eyebrow.textContent = '온라인 월명동';
     const title = document.createElement('h2'); title.id = 'camp-entry-title'; title.textContent = '캠프에 들어가요';
     const hint = document.createElement('p'); hint.className = 'camp-entry-hint';
     hint.textContent = '이름과 캐릭터를 정하면 월명동에서 다른 사람과 함께 걸을 수 있어요.';
@@ -123,6 +125,31 @@ export function ensureCampProfile({ nameParam = '', preset = null, message = '' 
     nameInput.maxLength = 12; nameInput.autocomplete = 'off'; nameInput.placeholder = '예: 민수';
     nameInput.value = wanted || saved?.name || '';
     nameLabel.append(nameCap, nameInput);
+
+    // 캐릭터 모습: 남자 / 여자 (나중에 월드 꾸미기에서도 바꿀 수 있다)
+    const genderSet = document.createElement('fieldset'); genderSet.className = 'camp-entry-genders';
+    const genderLegend = document.createElement('legend'); genderLegend.textContent = '캐릭터 (남자 / 여자)';
+    const genderRow = document.createElement('div'); genderRow.className = 'gender-grid'; genderRow.id = 'camp-entry-gender-list';
+    genderRow.setAttribute('role', 'radiogroup'); genderRow.setAttribute('aria-label', '캐릭터 남자 여자');
+    let selectedGender = sanitizeGender(saved?.gender);
+    const genderButtons = CAMP_GENDERS.map(g => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'gender-pill'; b.dataset.gender = g.id;
+      b.setAttribute('role', 'radio');
+      const icon = document.createElement('span'); icon.className = 'gender-icon'; icon.textContent = g.icon; icon.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span'); name.className = 'gender-name'; name.textContent = g.name;
+      b.append(icon, name);
+      b.addEventListener('click', () => { selectedGender = sanitizeGender(g.id); syncGenders(); });
+      return b;
+    });
+    function syncGenders() {
+      for (const b of genderButtons) {
+        const on = b.dataset.gender === selectedGender;
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-checked', String(on));
+      }
+    }
+    genderRow.append(...genderButtons);
+    genderSet.append(genderLegend, genderRow);
 
     const fieldset = document.createElement('fieldset'); fieldset.className = 'camp-entry-looks';
     const legend = document.createElement('legend'); legend.textContent = '캐릭터 고르기';
@@ -198,10 +225,10 @@ export function ensureCampProfile({ nameParam = '', preset = null, message = '' 
     function syncGo() { go.disabled = !cleanName(nameInput.value) || go.dataset.busy === '1'; }
     nameInput.addEventListener('input', () => { syncGo(); setNote(defaultPinNote()); });
 
-    form.append(eyebrow, title, hint, nameLabel, fieldset, itemSet, pinLabel, go, note);
+    form.append(eyebrow, title, hint, nameLabel, genderSet, fieldset, itemSet, pinLabel, go, note);
     overlay.append(form);
     document.body.append(overlay);
-    syncLooks(); syncGo();
+    syncGenders(); syncLooks(); syncGo();
     if (message) setNote(message, true); else setNote(defaultPinNote());
 
     form.addEventListener('submit', async ev => {
@@ -219,6 +246,7 @@ export function ensureCampProfile({ nameParam = '', preset = null, message = '' 
         const profile = {
           name,
           look: lookById(selectedLook) ? selectedLook : DEFAULT_LOOK,
+          gender: sanitizeGender(selectedGender),
           items: sanitizeItems(saved?.items || []),
           pin: pinText,
           session: res.session || (sameName ? saved.session || '' : ''),

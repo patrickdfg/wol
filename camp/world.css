@@ -78,6 +78,11 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
   .messages {top:calc(var(--hud-top) + 30px)}
   .net-toast {top:calc(var(--hud-top) + 66px)}
 }
+/* 좁은 세로 화면(≤520px): 오른쪽 위 ⭐ 점수 칩이 👥 접속 인원 알약과 겹치지 않게 그 아래 줄로 내린다 */
+@media (max-width:520px) {
+  .game-chip {top:calc(env(safe-area-inset-top,0px) + 52px);right:max(12px,env(safe-area-inset-right,0px))}
+  .game-progress {top:calc(env(safe-area-inset-top,0px) + 84px)}
+}
 
 /* ── 모달 뒤 어둡게 덮는 막 ── */
 .panel-backdrop {position:absolute;inset:0;z-index:6;background:rgba(4,16,15,.46);pointer-events:auto;-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px)}
@@ -225,6 +230,11 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
 
 /* ── 꾸미기 모달 ── */
 .decorate-panel h3 {margin:7px 0 4px;font-size:.72rem;color:var(--jade);font-weight:750}
+.decorate-genders {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.decorate-gender {display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:4px 10px;border-radius:999px;
+  border:1.5px solid #b9cfbf;background:#f2f6ee;color:var(--ink);font-size:.86rem;font-weight:800}
+.decorate-gender .decorate-gender-icon {font-size:1.05rem;line-height:1}
+.decorate-gender.selected {border-color:#c9972f;background:#fff3cf;box-shadow:0 0 0 2px #e8c87266}
 .decorate-looks {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .decorate-swatch {min-height:0;height:40px;padding:0;border-radius:50%;border:2px solid #fff;
   box-shadow:0 0 0 1px #17665733,inset 0 -4px 0 #00000022;display:grid;place-items:center;font-size:1rem;line-height:1}

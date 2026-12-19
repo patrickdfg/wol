@@ -302,6 +302,7 @@ async function open(key) {
     open: next => fresh() && open(next),
     token,
     look: campProfile?.look || '',
+    gender: campProfile?.gender || 'boy',
     items: campProfile?.items || [],
     session: campProfile?.session || '',
     name: campProfile?.name || '',

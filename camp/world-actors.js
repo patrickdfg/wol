@@ -6,7 +6,8 @@ import { CampAvatar, campLabel } from '../js/scene/camp-avatar.js';
 import { campBubble, BUBBLE_MS } from '../js/scene/camp-bubble.js';
 import { decorate, gift, sample, wishTree } from '../js/scene/camp-rewards.js';
 import { art, group, honey, jade, ivory, tau } from '../js/scene/camp-art.js';
-import { groundHeight } from '../js/map.js';
+import { groundHeight, inWater, waterSurfaceY } from '../js/map.js';
+import { ANIM } from '../js/protocol.js';
 import { animalModel } from '../js/scene/camp-animals.js';
 import { animalPosition } from '../js/scene/camp-orbit.js';
 
@@ -58,14 +59,15 @@ export function createActors(scene, initial) {
   const ray=new THREE.Raycaster();
   const remotes = new Map(), animals = new Map(), guides = new Map(), effects = [], signs = [];
   const options = {labels:true,bubbles:false,reduced:false};
-  function avatar(name,style,look=null) {
-    const a = new CampAvatar(nextId++,name,style,look);
+  function avatar(name,style,look=null,gender=null) {
+    const a = new CampAvatar(nextId++,name,style,look,gender);
     scene.add(a.root);
     return a;
   }
-  function participant(name,own=false,look=null) {
-    const a=avatar(name,own?'mine':'peer',look);
+  function participant(name,own=false,look=null,gender=null) {
+    const a=avatar(name,own?'mine':'peer',look,gender);
     a.campLook=look||'';
+    a.campGender=gender==='girl'?'girl':'boy';
     if (!models.avatar) return a;
     const original=[];
     a.hips.traverse(o=>{if(o.isMesh) original.push(o);});
@@ -89,7 +91,7 @@ export function createActors(scene, initial) {
     }
     a.campMixer.update(dt);
   }
-  let mine = participant(initial.nickname,true,initial.look||null);
+  let mine = participant(initial.nickname,true,initial.look||null,initial.gender||'boy');
   for (const place of initial.places.filter(p=>p.day || p.id==='prayer')) {
     const sign = campLabel(place.name,'place');
     sign.position.set(place.x,groundHeight(place.x,place.z)+3.4,place.z);
@@ -128,24 +130,28 @@ export function createActors(scene, initial) {
     });
   }
   function refresh(s) {
-    // 옷 색이 바뀌면 의상 색을 새로 입혀야 해서 아바타를 다시 만든다(3D 장식·이름표는 새 아바타에 그대로 다시 붙는다).
+    // 옷 색·남자/여자가 바뀌면 아바타를 다시 만든다(3D 장식·이름표는 새 아바타에 그대로 다시 붙는다).
     const myLook = s.look || '';
-    if ((mine.campLook || '') !== myLook) {
+    const myGender = s.gender === 'girl' ? 'girl' : 'boy';
+    if ((mine.campLook || '') !== myLook || mine.campGender !== myGender) {
       const old = mine;
       dropBubble(old);
       old.dispose();
-      mine = participant(initial.nickname, true, myLook || null);
+      mine = participant(initial.nickname, true, myLook || null, myGender);
     }
     decorate(mine, Array.isArray(s.equipment) ? s.equipment : [], models, attachGlb);
     for (const [id,a] of remotes) if (!s.peers.some(p=>p.id===id)) { dropBubble(a); a.dispose(); remotes.delete(id); }
     for (const p of s.peers) {
       let a = remotes.get(p.id);
-      if (a && (a.campLook || '') !== (p.look || '')) {
+      const pGender = p.gender === 'girl' ? 'girl' : 'boy';
+      if (a && ((a.campLook || '') !== (p.look || '') || a.campGender !== pGender)) {
         dropBubble(a); a.dispose(); remotes.delete(p.id); a = null;
       }
-      if (!a) { a = participant(p.nickname,false,p.look||null); remotes.set(p.id,a); }
+      if (!a) { a = participant(p.nickname,false,p.look||null,pGender); remotes.set(p.id,a); }
       a.setProfile(p.nickname);
-      a.setNet(p.x,groundHeight(p.x,p.z),p.z,p.rot,p.anim);
+      // 상대가 물속(inWater)이면 서버 anim 값과 상관없이 그 자리에서 수영 자세로 띄운다(규약 추가 없음).
+      const wet = inWater(p.x, p.z);
+      a.setNet(p.x, wet ? (waterSurfaceY(p.x, p.z) ?? groundHeight(p.x, p.z)) : groundHeight(p.x, p.z), p.z, p.rot, wet ? ANIM.SWIM : p.anim);
       decorate(a, Array.isArray(p.equipment) ? p.equipment : [], models, attachGlb);
     }
     for (const [id,g] of animals) if (!s.animals.some(a=>a.id===id)) {g.removeFromParent();animals.delete(id);}
