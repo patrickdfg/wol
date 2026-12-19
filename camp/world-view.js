@@ -7,6 +7,7 @@ import { buildCampScene } from './world-scene.js';
 import { playCaptureChime } from './world-chime.js';
 import { animalPosition } from '../js/scene/camp-orbit.js';
 import { createCampRoom } from './world-net.js';
+import { HIDE_LEGACY_QUESTS } from './config.js';
 
 // 본문과 분리한 장식 아이콘은 단추 이름을 바꾸지 않는다.
 const icons={
@@ -102,6 +103,7 @@ const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase,token}) {
   initial.assetApi=api;
   document.body.innerHTML=ui;
+  if (HIDE_LEGACY_QUESTS) document.body.classList.add('hide-legacy-quests');
   let alive=true, ready=false, fallback=false, parked=false, leaving=false, busy=false;
   let state=initial, position=initial.position, syncTime=performance.now(), scene;
   let inFlight, pollBusy=false, animFrame, updateClock=0, mapClock=0, sentAt=0, pollAt=0;
@@ -565,7 +567,9 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
         initial.npcs=initial.npcs.filter(n=>!(n.fixture && n.quest==='q5' && n.role==='angel'));
       }
     }
-    return buildCampScene(canvas,camera,player,initial,()=>alive,status);
+    // HIDE_LEGACY_QUESTS: 기존 퀘스트 안내자(배역)·장소 이름표(1일차~10일차)를 3D 장면에서만 뺀다. places·npcs 데이터는 그대로다.
+    const sceneInitial=HIDE_LEGACY_QUESTS?{...initial,npcs:[],places:initial.places.filter(p=>!p.day && p.id!=='prayer')}:initial;
+    return buildCampScene(canvas,camera,player,sceneInitial,()=>alive,status);
   }
   void prepareScene().then(created=>{
     scene=created;

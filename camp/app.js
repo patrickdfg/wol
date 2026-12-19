@@ -1,6 +1,7 @@
 import { decorateQuestDialog, renderCampHome } from './trailhead.js';
 import { button, el } from './profile-dom.js';
-import { campApiUrl } from './config.js';
+import { campApiUrl, HIDE_LEGACY_QUESTS } from './config.js';
+if (HIDE_LEGACY_QUESTS) document.documentElement.classList.add('hide-legacy-quests');
 
 const main = document.querySelector('#main');
 const notice = document.querySelector('#notice');
@@ -179,7 +180,7 @@ async function enter(id) {
     announce('');
     sessionStorage.setItem(sessionKey, data.session.id);
     await mount('home');
-    if (transition === revision && view === 'home') todayDialog();
+    if (transition === revision && view === 'home' && !HIDE_LEGACY_QUESTS) todayDialog();
   } catch {
     if (transition === revision) showRetry('임시 체험에 입장할 수 없습니다.', startTrial);
   }

@@ -308,3 +308,16 @@ body:has(#camp-dock) main>section {width:min(560px,calc(100vw - 2 * (min(292px,2
   .dock-body {max-height:38dvh}
   .net-toast {top:auto;bottom:calc(var(--margin) + 120px);font-size:.86rem}
 }
+
+/* HIDE_LEGACY_QUESTS (camp/config.js) — 기존 퀘스트 HUD·버튼을 화면에서만 숨긴다. false 로 바꾸면 그대로 돌아온다. */
+.hide-legacy-quests .record .score,
+.hide-legacy-quests .record .quests,
+.hide-legacy-quests #quest-progress {display:none!important}
+.hide-legacy-quests .record {grid-template-columns:auto}
+.hide-legacy-quests #population>span:last-child {display:none!important}
+.hide-legacy-quests #mission,
+.hide-legacy-quests #prayer,
+.hide-legacy-quests #talk,
+.hide-legacy-quests #catch,
+.hide-legacy-quests #sign-list,
+.hide-legacy-quests #dialogue {display:none!important}

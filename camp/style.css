@@ -170,3 +170,17 @@ html.world-open, html.world-open body { overflow: hidden; overscroll-behavior: n
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
 
+
+/* HIDE_LEGACY_QUESTS (camp/config.js) — 기존 캠프 퀘스트 화면 요소를 화면에서만 숨긴다. 코드·데이터는 그대로다. */
+html.hide-legacy-quests .trail-journal,
+html.hide-legacy-quests .home-grid {display:none!important}
+html.hide-legacy-quests .room-menu [data-view="quests"],
+html.hide-legacy-quests .room-menu [data-view="prayer"],
+html.hide-legacy-quests .room-menu [data-view="dawn"],
+html.hide-legacy-quests .room-menu [data-view="score"],
+html.hide-legacy-quests .room-menu [data-view="rewards"],
+html.hide-legacy-quests .room-menu [data-view="sermons"] {display:none!important}
+html.hide-legacy-quests .world-bar button[aria-label="오늘의 R퀘스트"],
+html.hide-legacy-quests .world-bar button[aria-label="체크표"],
+html.hide-legacy-quests .world-bar button[aria-label="말씀"],
+html.hide-legacy-quests .world-bar button[aria-label="캐릭터"] {display:none!important}
