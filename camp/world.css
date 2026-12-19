@@ -246,13 +246,14 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
 .flat #stage>aside #legend {top:calc(var(--margin) + 48px);padding:0 4px;gap:6px}
 
 /* ── 멀티플레이 방: 미션 패널 · 함께 대화 · 완주 알림 ── */
-/* 왼쪽 위 기록판 아래·조이스틱 위 빈 자리에 세로로 둔다. 미니맵(오른쪽 위)과 아래 조작 막대를 가리지 않는다. */
-.camp-dock {
-  position:absolute;left:var(--margin);top:calc(var(--margin) + 196px);z-index:4;
-  display:flex;flex-direction:column;gap:8px;width:min(292px,29vw);
-  max-height:calc(100dvh - var(--margin) - 196px - 150px);overflow-y:auto;overscroll-behavior:contain;
-  pointer-events:auto;
-}
+/* 미션 패널은 왼쪽 기록판 아래, 대화 패널은 오른쪽 미니맵 아래(아래 조작 막대 오른쪽 옆)에 둔다.
+   둘이 미니맵과 아래 조작 막대를 가리지 않도록 아래 막대의 최대 폭을 좁힌다. */
+.camp-dock {position:absolute;inset:0;z-index:4;pointer-events:none}
+.mission-card,.chat-card {position:absolute;pointer-events:auto;width:min(292px,29vw);display:flex;flex-direction:column;overflow:hidden}
+.mission-card {left:var(--margin);top:calc(var(--margin) + 196px);max-height:calc(100dvh - var(--margin) - 196px - 150px)}
+.chat-card {right:var(--margin);bottom:var(--margin);max-height:min(46dvh,370px)}
+.mission-card .dock-body,.chat-card .dock-body {flex:1;min-height:0;max-height:none;overflow-y:auto}
+body:has(#camp-dock) main>section {width:min(560px,calc(100vw - 2 * (min(292px,29vw) + var(--margin))))}
 .dock-card {
   pointer-events:auto;background:var(--glass);border:var(--edge);border-radius:18px;box-shadow:var(--shadow);
   color:var(--ivory);padding:10px 12px;font-size:.88rem;
@@ -261,7 +262,7 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
 .dock-card h2 {margin:0;font-size:.98rem;letter-spacing:-.02em;flex:1}
 .dock-card h3 {margin:10px 0 4px;font-size:.8rem;color:var(--jade);font-weight:650}
 .dock-card button {min-height:32px;padding:4px 11px;font-size:.8rem}
-.dock-body {margin-top:8px;max-height:min(40dvh,420px);overflow:auto;overscroll-behavior:contain}
+.dock-body {margin-top:8px;max-height:min(40dvh,420px);overflow-y:auto;overscroll-behavior:contain}
 .mission-tabs {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
 .mission-tab {display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.15;padding:5px 9px;background:#ffffff12;border:1px solid #e1fff03a}
 .mission-tab small {color:var(--jade);font-weight:600;font-size:.68rem}
@@ -302,7 +303,8 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
 }
 .net-toast.show {opacity:1;transform:translate(-50%,0)}
 @media (max-width:700px) {
-  .camp-dock {left:auto;right:var(--margin);top:auto;bottom:calc(var(--margin) + 4px);width:min(236px,58vw);max-height:46dvh}
+  .camp-dock {inset:auto;right:var(--margin);bottom:calc(var(--margin) + 4px);width:min(236px,58vw);max-height:46dvh;display:flex;flex-direction:column;gap:8px;overflow-y:auto;pointer-events:auto}
+  .mission-card,.chat-card {position:static;width:auto;max-height:none;overflow:visible}
   .dock-body {max-height:38dvh}
   .net-toast {top:auto;bottom:calc(var(--margin) + 120px);font-size:.86rem}
 }
