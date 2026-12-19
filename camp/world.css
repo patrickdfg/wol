@@ -271,7 +271,7 @@ body:has(#camp-dock) main>section {width:min(560px,calc(100vw - 2 * (min(292px,2
 .mission-tab.active {background:#ffcd6822;border-color:var(--gold);color:#fff}
 .mission-tab span {font-size:.64rem;line-height:1.12;white-space:normal;word-break:keep-all}
 .mission-name {display:block;font-size:.95rem;color:var(--ivory)}
-.mission-desc {margin:3px 0 2px;font-size:.75rem;color:#e4f5ee;line-height:1.35}
+.mission-desc {margin:2px 0 2px;font-size:.74rem;color:#e4f5ee;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mission-rule {margin:0 0 6px;font-size:.7rem;color:var(--gold);font-weight:600}
 .mission-status-row {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0}
 .mission-status {font-size:.8rem;font-weight:650;line-height:1.35}

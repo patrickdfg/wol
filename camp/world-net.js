@@ -197,6 +197,7 @@ export function createCampRoom({ token, name, hooks = {} }) {
     const p = state.progress[m.id] || { roundNo: 1, finishers: [], racing: [], scores: [], top: [] };
     missionName.textContent = '미션 ' + m.order + ' · ' + m.title;
     missionDesc.textContent = m.description;
+    missionDesc.title = m.description;
     missionRule.textContent = '1위 ' + m.points[0] + '점 · 2위 ' + m.points[1] + '점 · 3위 ' + m.points[2] + '점 · 그 밖에 완주한 사람 모두 ' + m.finishPoints + '점';
     const me = state.id;
     const racingMe = (p.racing || []).find(r => r.id === me);
