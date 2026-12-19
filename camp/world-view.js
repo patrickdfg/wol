@@ -10,6 +10,8 @@ import { createCampRoom } from './world-net.js';
 import { HIDE_LEGACY_QUESTS } from './config.js';
 import { CAMP_LOOKS, CAMP_ITEMS, lookById, sanitizeItems } from './camp-looks.js';
 import { updateCampLook } from './entry.js';
+import { STONE_GUIDES, stoneGuideAt, stoneGuideByPlace } from './stone-guides.js';
+import { toggleGuideAudio, onGuideAudioChange } from './guide-audio.js';
 
 // 본문과 분리한 장식 아이콘은 단추 이름을 바꾸지 않는다.
 const icons={
@@ -126,6 +128,24 @@ const ui = `<main>
       <div id="dialogue" hidden><p id="speech" role="status" hidden></p><button id="quiet" aria-label="안내 닫기">${icon('close')}</button></div>
       <button id="retry" hidden>다시 입장</button>
     </div>
+    <!-- 로블록스 ProximityPrompt: 바위 반경 360° 안에 발이 들어오면 아래 가운데에 뜨는 안내 버튼 -->
+    <div id="proximity" class="proximity" hidden>
+      <button type="button" id="proximity-btn" class="proximity-btn" aria-live="polite"><span class="proximity-emoji" id="proximity-emoji" aria-hidden="true">🎧</span><span class="proximity-label" id="proximity-label"></span><kbd class="proximity-key" aria-hidden="true">E</kbd></button>
+    </div>
+    <!-- 돌 안내 상세 카드: 음성 재생 버튼 + sayeon 월명동 상세 글 -->
+    <section id="guide-card" class="hud-panel modal guide-card" role="dialog" aria-label="돌 안내" hidden>
+      <header class="modal-head head-guide">
+        <h2 id="guide-title">🎧 돌 안내</h2>
+        <button id="guide-close" class="modal-x" type="button" aria-label="돌 안내 닫기">${icon('close')}</button>
+      </header>
+      <div class="modal-body guide-body">
+        <div class="guide-audio-row">
+          <button type="button" id="guide-play" class="guide-play" aria-pressed="false">▶ 재생</button>
+          <span id="guide-duration" class="guide-duration"></span>
+        </div>
+        <div id="guide-text" class="guide-text"></div>
+      </div>
+    </section>
   </div>
 </main>`;
 const $ = id => document.getElementById(id);
@@ -522,10 +542,11 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   function setPanel(name,force){
     let next=force===undefined?(activePanel===name?null:name):(force?name:null);
     if (fallback && !next) next='map'; // WebGL을 못 쓰면 지도가 주 화면이라 닫지 않는다.
+    if (next && guideCardStone) closeGuideCard(); // 다른 메뉴를 열면 돌 안내 카드는 닫는다.
     activePanel=next;
     const modal=modalPanels.has(next);
     if (modal) { player.keys.clear(); player.releaseJoystick(); }
-    backdrop.hidden=!modal && !(fallback && next);
+    syncBackdrop();
     net.setMissionOpen(next==='missions');
     net.setChatOpen(next==='chat');
     decoratePanel.hidden=next!=='decorate';
@@ -539,18 +560,23 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     }
     if (next==='map') { map.prepare(); drawMap(); }
   }
-  backdrop.onclick=()=>setPanel(null);
+  // 모달(미션·꾸미기·지도·설정·돌 안내 카드)이 열려 있으면 뒤를 어둡게 덮는다.
+  function syncBackdrop(){
+    backdrop.hidden=!(guideCardStone || (activePanel && (modalPanels.has(activePanel) || fallback)));
+  }
+  backdrop.onclick=()=>{ if (guideCardStone) { closeGuideCard(); return; } setPanel(null); };
   $('tab-home').onclick=()=>open('home');
   for (const [key,tab] of Object.entries(panelTabs)) tab.onclick=()=>setPanel(key);
   $('close-map-panel').onclick=()=>{setPanel('map',false);$('tab-map').focus({preventScroll:true});};
   $('close-settings').onclick=()=>{setPanel('settings',false);$('tab-settings').focus({preventScroll:true});};
   document.addEventListener('keydown',e=>{
     if (e.key!=='Escape' || mapDialog.open) return;
+    if (guideCardStone) { closeGuideCard(); return; }
     if (activePanel) { const tab=panelTabs[activePanel]; setPanel(null); tab?.focus({preventScroll:true}); }
     else if (!$('sign-list').hidden && $('mission').hasAttribute('aria-controls')) {closeSigns();$('mission').focus();}
     else if (!$('dialogue').hidden) $('quiet').click();
   });
-  $('wide-view').onclick=()=>{setPanel(null);wide(true);};
+  $('wide-view').onclick=()=>{closeGuideCard();setPanel(null);wide(true);};
   // ⛶ 전체 화면: 브라우저 전체 화면을 켜고(가능하면) 가로 방향으로 잠근다.
   const fullscreenButton=$('tab-fullscreen');
   function syncFullscreen(){
@@ -664,6 +690,100 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   $('close-map').onclick=()=>mapDialog.close();
   mapDialog.onclose=()=>expandMap(false);
   $('retry').onclick=()=>open('world');
+  // ── 돌 안내 근접 프롬프트(Roblox ProximityPrompt) + 상세 카드 ──
+  // 발 위치(player.x, player.z)가 바위 중심 반경 360° 안에 들어오면 아래 가운데에 안내 버튼이 뜬다.
+  const proximity=$('proximity'), proximityBtn=$('proximity-btn'), proximityLabel=$('proximity-label'), proximityEmoji=$('proximity-emoji');
+  const guideCard=$('guide-card');
+  let guideCardStone=null, guidePlayingKey=null, proximityStone=null, guideUiKey='';
+  onGuideAudioChange(key=>{ guidePlayingKey=key; syncGuideUI(); });
+  guideCardStone=null;
+  function guidePartNode(part){
+    const p=document.createElement('p');
+    if (typeof part==='string') { p.textContent=part; return p; }
+    if (part && typeof part.q==='string') { p.className='guide-q'; p.textContent=part.q; return p; }
+    const t=String(part?.t??''), em=String(part?.em??'');
+    if (em && t.includes(em)) {
+      const i=t.indexOf(em);
+      const strong=document.createElement('strong'); strong.textContent=em;
+      p.append(t.slice(0,i),strong,t.slice(i+em.length));
+    } else p.textContent=t;
+    return p;
+  }
+  function renderGuideText(stone){
+    const box=$('guide-text'); box.replaceChildren();
+    for (const block of stone.body || []) for (const part of block.p || []) box.append(guidePartNode(part));
+    $('guide-duration').textContent=stone.durationSec ? ('안내 음성 약 '+Math.round(stone.durationSec)+'초') : '';
+    const body=guideCard.querySelector('.modal-body'); if (body) body.scrollTop=0;
+  }
+  function syncGuideUI(){
+    const playing=guidePlayingKey, active=guideCardStone, stone=proximityStone, playingStone=guidePlayingKey?stoneGuideByPlace(guidePlayingKey):null;
+    const blocked=!!activePanel || !!active;
+    let show=false, target=null, playingShow=false;
+    if (!blocked) {
+      if (stone) { show=true; target=stone; playingShow=playing===stone.placeId; }
+      else if (playingStone) { show=true; target=playingStone; playingShow=true; }
+    }
+    const key=[show,target?.placeId||'',playingShow,active?.placeId||'',active&&playing===active.placeId].join('|');
+    if (key===guideUiKey) return;
+    guideUiKey=key;
+    guideCard.hidden=!active;
+    if (active) {
+      $('guide-title').textContent='🎧 '+active.place+' 안내';
+      const on=playing===active.placeId;
+      const play=$('guide-play'); play.textContent=on?'⏹ 멈추기':'▶ 재생';
+      play.classList.toggle('playing',on); play.setAttribute('aria-pressed',String(on));
+    }
+    proximity.hidden=!show;
+    if (show) {
+      proximityLabel.textContent=(playingShow?'⏹ ':'🎧 ')+target.place+' 안내 '+(playingShow?'멈추기':'듣기');
+      proximityEmoji.textContent=playingShow?'⏹':'🎧';
+      proximityBtn.classList.toggle('playing',playingShow);
+      proximityBtn.dataset.place=target.placeId;
+    }
+  }
+  function openGuideCard(stone){
+    if (!stone) return;
+    if (activePanel) setPanel(null);
+    guideCardStone=stone; guideUiKey='';
+    renderGuideText(stone); syncBackdrop(); syncGuideUI();
+  }
+  function closeGuideCard(){
+    if (!guideCardStone) return;
+    guideCardStone=null; guideUiKey='';
+    syncBackdrop(); syncGuideUI();
+  }
+  function updateProximity(){
+    const inside=stoneGuideAt(player.x,player.z);
+    proximityStone=inside;
+    if (guideCardStone && !inside) closeGuideCard(); // 반경 밖으로 나가면 카드는 닫는다(음성은 계속 재생).
+    syncGuideUI();
+  }
+  function startGuide(stone){
+    if (!stone) return;
+    openGuideCard(stone);
+    if (guidePlayingKey!==stone.placeId) toggleGuideAudio(stone.placeId);
+  }
+  proximityBtn.onclick=()=>{
+    const stone=proximityStone || (guidePlayingKey?stoneGuideByPlace(guidePlayingKey):null);
+    if (!stone) return;
+    if (guidePlayingKey===stone.placeId) { toggleGuideAudio(stone.placeId); return; }
+    startGuide(stone);
+  };
+  $('guide-close').onclick=()=>closeGuideCard();
+  $('guide-play').onclick=()=>{ if (guideCardStone) toggleGuideAudio(guideCardStone.placeId); };
+  // PC에서는 E 키로도 열고 닫고 재생/정지한다(입력창에 타자 중일 때는 무시).
+  document.addEventListener('keydown',e=>{
+    if ((e.key!=='e' && e.key!=='E') || e.altKey || e.ctrlKey || e.metaKey || mapDialog.open) return;
+    const t=e.target;
+    if (t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.tagName==='SELECT' || t.isContentEditable)) return;
+    if (guideCardStone) { e.preventDefault(); closeGuideCard(); return; }
+    if (activePanel) return;
+    if (proximityStone) {
+      e.preventDefault();
+      if (guidePlayingKey===proximityStone.placeId) toggleGuideAudio(proximityStone.placeId);
+      else startGuide(proximityStone);
+    } else if (guidePlayingKey) { e.preventDefault(); toggleGuideAudio(guidePlayingKey); }
+  });
   function tick(t) {
     if (!alive) return;
     animFrame=requestAnimationFrame(tick);
@@ -672,6 +792,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     updateClock=t;
     if (mapOpen()) map.prepare();
     advance();player.update(dt);
+    updateProximity();
     scene?.draw(dt,state,serverNow(),reduced);
     if (netDirty && scene && t-lastNetRefresh>70) { scene.refresh(netState(state)); netDirty=false; lastNetRefresh=t; }
     if (t-mapClock>(fallback?125:350)) {

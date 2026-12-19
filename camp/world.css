@@ -211,7 +211,7 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
 #wide-view {display:none;align-items:center;justify-content:center;gap:5px;width:100%;min-height:40px;margin-top:8px;border:0;border-radius:10px;background:var(--gold);color:var(--ink);font-size:.86rem;font-weight:800}
 @media (max-width:700px), (max-height:500px) {
   body:not(.flat) #wide-view {display:flex}
-  body.wide .hud-pills,body.wide .camp-dock,body.wide .hud-panel,body.wide .panel-backdrop,body.wide .net-toast,body.wide .messages,body.wide #sprint {display:none!important}
+  body.wide .hud-pills,body.wide .camp-dock,body.wide .hud-panel,body.wide .panel-backdrop,body.wide .net-toast,body.wide .messages,body.wide #sprint,body.wide .proximity {display:none!important}
 }
 
 /* ── 미션 모달 · 함께 대화(작은 창) · 완주 알림 ── */
@@ -280,6 +280,55 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
   font-weight:750;font-size:.84rem;box-shadow:var(--shadow);opacity:0;transition:opacity .25s,transform .25s;max-width:min(88vw,520px);text-align:center;
 }
 .net-toast.show {opacity:1;transform:translate(-50%,0)}
+
+/* ── 돌 안내 근접 프롬프트(로블록스 ProximityPrompt): 아래 가운데, 조이스틱·점프 사이 ── */
+.proximity {
+  position:absolute;left:50%;bottom:calc(max(var(--margin),env(safe-area-inset-bottom,0px)) + 12px);
+  transform:translateX(-50%);z-index:5;pointer-events:none;
+  max-width:calc(100vw - var(--stick) - var(--jump) - 2 * var(--margin) - 16px);
+}
+.proximity-btn {
+  pointer-events:auto;display:flex;align-items:center;gap:6px;max-width:100%;padding:8px 12px;border-radius:999px;
+  background:rgba(18,20,24,.66);border:1.5px solid rgba(255,255,255,.55);color:#fff;
+  font-size:13px;font-weight:750;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  box-shadow:0 4px 14px rgba(0,0,0,.4);
+}
+.proximity-btn .proximity-emoji {font-size:15px;line-height:1;flex:none}
+.proximity-btn .proximity-label {overflow:hidden;text-overflow:ellipsis;min-width:0}
+.proximity-btn .proximity-key {
+  flex:none;display:none;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:6px;
+  background:#fff;color:#103f3d;font:800 12px/1 system-ui,sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.35);
+}
+@media (hover:hover) and (pointer:fine) {.proximity-btn .proximity-key {display:grid}}
+.proximity-btn.playing {background:rgba(255,205,104,.95);color:#103f3d;border-color:#fff3c9}
+.proximity-btn.playing .proximity-key {background:#103f3d;color:#fff}
+@media (max-width:700px), (max-height:500px) {.proximity-btn {font-size:12px;padding:7px 11px}}
+@media (max-width:365px) {.proximity-btn {font-size:11px;padding:6px 9px;gap:4px}}
+@media (prefers-reduced-motion:no-preference) {
+  .proximity:not([hidden]) .proximity-btn:not(.playing) {animation:promptPulse 1.8s ease-in-out infinite}
+  @keyframes promptPulse {50% {box-shadow:0 4px 14px rgba(0,0,0,.4),0 0 0 4px rgba(255,205,104,.35)}}
+}
+
+/* ── 돌 안내 상세 카드(음성 재생 버튼 + sayeon 월명동 상세 글) ── */
+.head-guide {background:linear-gradient(180deg,#d9e0ff,#93a8f2)}
+.guide-body {display:flex;flex-direction:column;gap:8px}
+.guide-audio-row {flex:none;display:flex;align-items:center;gap:8px}
+.guide-play {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:6px 16px;border-radius:10px;
+  background:var(--gold);color:var(--ink);border:0;font-size:.92rem;font-weight:800;
+}
+.guide-play.playing {background:#ffffff1c;color:#fff;border:1.5px solid var(--gold)}
+.guide-duration {font-size:.72rem;color:var(--jade);font-weight:600}
+.guide-text {font-size:.84rem;line-height:1.62;color:#eef9f4}
+.guide-text p {margin:0 0 8px;word-break:keep-all}
+.guide-text p:last-child {margin-bottom:0}
+.guide-text strong {color:var(--gold);font-weight:750}
+.guide-text .guide-q {padding:8px 10px;border-left:3px solid var(--gold);background:#ffffff0f;border-radius:8px;color:#fff;font-weight:650}
+@media (max-height:500px) {
+  .guide-body {gap:6px}
+  .guide-play {min-height:36px;padding:5px 14px;font-size:.86rem}
+  .guide-text {font-size:.8rem;line-height:1.55}
+}
 
 @media (hover:hover) {
   .hud-pill:hover,.map-buttons button:hover:enabled {filter:brightness(1.12)}

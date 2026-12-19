@@ -3,15 +3,11 @@
 // 찾음: 성자바위(seongja-bawi) → /sayeon/stones/audio/1-guide.mp3 (176.6초)
 //       낙타바위(nakta-bawi)  → /sayeon/stones/audio/17-guide.mp3 (177.8초)
 // 없음: 성령폭포 — 돌 안내 목록(28곳)에 성령폭포/폭포 음성이 없다.
+// 돌 목록과 음성 주소는 stone-guides.js 한 곳에서 가져온다(미션 패널 '안내 듣기'와 근접 프롬프트가 함께 쓴다).
+import { STONE_GUIDES } from './stone-guides.js';
+
 export const LANDMARK_GUIDES = Object.freeze({
-  saint: Object.freeze({
-    place: '성자바위', audioId: 'seongja-bawi',
-    url: 'https://patrickdfg.github.io/sayeon/stones/audio/1-guide.mp3', durationSec: 176.6
-  }),
-  camel: Object.freeze({
-    place: '낙타바위', audioId: 'nakta-bawi',
-    url: 'https://patrickdfg.github.io/sayeon/stones/audio/17-guide.mp3', durationSec: 177.8
-  }),
+  ...Object.fromEntries(STONE_GUIDES.map(g => [g.placeId, Object.freeze({ place: g.place, audioId: g.audioId, url: g.url, durationSec: g.durationSec })])),
   spiritfalls: Object.freeze({
     place: '성령폭포', audioId: null, url: null,
     note: '성령폭포 안내 음성은 성령말씀 돌 안내 목록(28곳)에 없어요.'

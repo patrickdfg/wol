@@ -56,7 +56,7 @@ export function renderWorld(ctx) {
   frame.allowFullscreen = true;
   frame.srcdoc = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${CAMP_CONNECT_SRC} blob: data:; media-src 'self' blob:; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${CAMP_CONNECT_SRC} blob: data:; media-src 'self' https://patrickdfg.github.io blob:; object-src 'none'">
   <base href="${ROOT}">
   <link rel="stylesheet" href="${ROOT}camp/world.css">
   <script type="importmap">{"imports":{"three":"${ROOT}vendor/three/build/three.module.js","three/addons/":"${ROOT}vendor/three/examples/jsm/"}}</script>
