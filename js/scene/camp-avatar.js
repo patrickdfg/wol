@@ -3,6 +3,7 @@ import { Avatar } from '../avatar.js';
 import { ANIM } from '../protocol.js';
 import { FONT } from './text.js';
 import { art, group, featherFan, sides, pine, deep, ivory, jade, honey, amber } from './camp-art.js';
+import { lookById } from '../../camp/camp-looks.js';
 
 const skin='#ffcc9f', hair='#422a29', chestnut='#573330', leather='#975334', navy='#24394b', white='#fffdf3';
 const soccer='#138f82', shorts='#184960';
@@ -110,11 +111,11 @@ function face(a,style) {
   });
 }
 
-function clothes(a,style) {
+function clothes(a,style,lookCoat=null) {
   const sport=style==='sport',guide=style==='teacher',angel=style==='angel';
-  const coat=sport?soccer:angel?white:guide?ivory:style==='peer'?'#346885':pine;
+  const coat=lookCoat||(sport?soccer:angel?white:guide?ivory:style==='peer'?'#346885':pine);
   const trim=guide?pine:angel?honey:ivory;
-  art(a.torso,'coat-'+style,({shape,box,oval,star})=>{
+  art(a.torso,'coat-'+style+(lookCoat||''),({shape,box,oval,star})=>{
     shape(coat,[[-.016,0,0],[-.01,.205,.154],[.044,.228,.169],[.19,.21,.16],[.42,.236,.167],[.487,.208,.145],[.527,.142,.124],[.53,0,0]]);
     shape(guide?pine:angel?honey:deep,[[.016,.218,.165],[.029,.234,.178],[.067,.233,.176],[.075,.219,.166]]);
     oval(skin,0,.529,0,.098,.105,.098);
@@ -246,9 +247,12 @@ function emblem(a,spirit) {
 
 // Avatar의 입력·동기화·감정 표현은 유지하고, 캠프 프레임에만 전용 관절과 의상을 입힌다.
 export class CampAvatar extends Avatar {
-  constructor(id,name,style) {
+  constructor(id,name,style,look=null) {
     super({id,name:'',color:pine,isMe:style==='mine'});
     this.style=style;
+    // 입장 화면에서 고른 캐릭터(옷 색) — 일반 참가자(mine/peer)에게만 입힌다.
+    this.look=look||null;
+    const lookCoat=(style==='mine'||style==='peer') ? (lookById(look)?.coat || null) : null;
     this.setProfile(name);
     this.hips.clear();
     this.torso.clear();
@@ -278,7 +282,7 @@ export class CampAvatar extends Avatar {
       });
     } else {
       face(this,style);
-      clothes(this,style);
+      clothes(this,style,lookCoat);
     }
   }
   setProfile(name) {

@@ -100,8 +100,9 @@ const ui = `<main>
 const $ = id => document.getElementById(id);
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase,token}) {
+window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase,token,look}) {
   initial.assetApi=api;
+  initial.look=look||'';
   document.body.innerHTML=ui;
   if (HIDE_LEGACY_QUESTS) document.body.classList.add('hide-legacy-quests');
   let alive=true, ready=false, fallback=false, parked=false, leaving=false, busy=false;
@@ -119,12 +120,15 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   player.bindJoystick($('stick'),$('stick').firstElementChild);
   // 실시간 멀티플레이 방: 다른 사람 위치·채팅·미션(레이스)을 WebSocket 으로 주고받는다.
   const netPeers=new Map(); let netDirty=false, netOnline=null, netSentAt=0, netLastX=player.x, netLastZ=player.z, lastNetRefresh=0;
+  let netMissions=null, activeMissionId=null;
   const netState=s=>({...s, online:netOnline ?? s.online ?? null, peers:[...netPeers.values()]});
-  const net=createCampRoom({ token, name:initial.nickname, hooks:{
+  const net=createCampRoom({ token, name:initial.nickname, look:initial.look, hooks:{
+    onMissions:list=>{ netMissions=list; scene?.setMissions(list); if(activeMissionId) scene?.setActiveMission(activeMissionId); },
+    onActiveMission:id=>{ activeMissionId=id; scene?.setActiveMission(id); },
     getPosition:()=>({x:player.x,z:player.z,rot:player.rot,anim:player.anim}),
     onPeers:list=>{
       netPeers.clear();
-      for(const p of list) netPeers.set(p.id,{id:p.id,nickname:p.name,x:p.x,z:p.z,rot:p.rot||0,anim:p.anim||0,equipment:[]});
+      for(const p of list) netPeers.set(p.id,{id:p.id,nickname:p.name,look:p.look||'',x:p.x,z:p.z,rot:p.rot||0,anim:p.anim||0,equipment:[]});
       netDirty=true;
     },
     onOnline:n=>{ netOnline=n; state.online=n; updateHud(); },
@@ -575,6 +579,8 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     scene=created;
     scene?.setSigns(quests);
     scene?.refresh(netState(state));
+    if(netMissions) scene?.setMissions(netMissions);
+    if(activeMissionId) scene?.setActiveMission(activeMissionId);
   }).catch(()=>{
     if (!alive) return;
     fallback=true;document.body.classList.add('flat');

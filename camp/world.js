@@ -99,6 +99,7 @@ export function renderWorld(ctx) {
         },
         focusPlaceId:focus.placeId ?? ctx.state.focusPlaceId, effect:focus.effect,
         token:ctx.token,
+        look:ctx.look || '',
       });
     } catch (e) {
       if (!gone) frame.contentDocument.body.textContent = e.message || '월드 연결을 확인해 주세요.';

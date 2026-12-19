@@ -58,13 +58,13 @@ export function createActors(scene, initial) {
   const ray=new THREE.Raycaster();
   const remotes = new Map(), animals = new Map(), guides = new Map(), effects = [], signs = [];
   const options = {labels:true,bubbles:false,reduced:false};
-  function avatar(name,style) {
-    const a = new CampAvatar(nextId++,name,style);
+  function avatar(name,style,look=null) {
+    const a = new CampAvatar(nextId++,name,style,look);
     scene.add(a.root);
     return a;
   }
-  function participant(name,own=false) {
-    const a=avatar(name,own?'mine':'peer');
+  function participant(name,own=false,look=null) {
+    const a=avatar(name,own?'mine':'peer',look);
     if (!models.avatar) return a;
     const original=[];
     a.hips.traverse(o=>{if(o.isMesh) original.push(o);});
@@ -88,7 +88,7 @@ export function createActors(scene, initial) {
     }
     a.campMixer.update(dt);
   }
-  const mine = participant(initial.nickname,true);
+  const mine = participant(initial.nickname,true,initial.look||null);
   for (const place of initial.places.filter(p=>p.day || p.id==='prayer')) {
     const sign = campLabel(place.name,'place');
     sign.position.set(place.x,groundHeight(place.x,place.z)+3.4,place.z);
@@ -130,7 +130,7 @@ export function createActors(scene, initial) {
     decorate(mine,s.equipment,models,attachGlb);
     for (const [id,a] of remotes) if (!s.peers.some(p=>p.id===id)) { dropBubble(a); a.dispose(); remotes.delete(id); }
     for (const p of s.peers) {
-      const a=remotes.get(p.id) ?? participant(p.nickname);
+      const a=remotes.get(p.id) ?? participant(p.nickname,false,p.look||null);
       remotes.set(p.id,a);
       a.setProfile(p.nickname);
       a.setNet(p.x,groundHeight(p.x,p.z),p.z,p.rot,p.anim);

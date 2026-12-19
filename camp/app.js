@@ -1,6 +1,8 @@
 import { decorateQuestDialog, renderCampHome } from './trailhead.js';
 import { button, el } from './profile-dom.js';
 import { campApiUrl, HIDE_LEGACY_QUESTS } from './config.js';
+import { ensureCampProfile } from './entry.js';
+let campProfile = null;
 if (HIDE_LEGACY_QUESTS) document.documentElement.classList.add('hide-legacy-quests');
 
 const main = document.querySelector('#main');
@@ -124,7 +126,7 @@ async function startTrial() {
     token = sessionStorage.getItem(tokenKey);
     if (!token) {
       sessionStorage.removeItem(sessionKey);
-      const auth = await request('demo', nameParam ? { name: nameParam } : {}, null);
+      const auth = await request('demo', campProfile?.name ? { name: campProfile.name } : {}, null);
       if (revision !== transition) return;
       if (!auth.token) throw new Error();
       token = auth.token;
@@ -299,6 +301,7 @@ async function open(key) {
     },
     open: next => fresh() && open(next),
     token,
+    look: campProfile?.look || '',
     refresh: async () => {
       if (!fresh()) return;
       if (state.session) {
@@ -379,4 +382,14 @@ function todayDialog() {
 window.addEventListener('pageshow', event => {
   if (event.persisted) startTrial();
 });
-startTrial();
+// 입장 화면: 저장된 이름·캐릭터가 없으면 먼저 이름과 캐릭터를 고르게 한다(entry.js).
+async function boot() {
+  try {
+    campProfile = await ensureCampProfile({ nameParam });
+  } catch {
+    showRetry('캠프 입장 정보를 준비하지 못했습니다.', boot);
+    return;
+  }
+  await startTrial();
+}
+boot();

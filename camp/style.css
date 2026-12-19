@@ -184,3 +184,30 @@ html.hide-legacy-quests .world-bar button[aria-label="오늘의 R퀘스트"],
 html.hide-legacy-quests .world-bar button[aria-label="체크표"],
 html.hide-legacy-quests .world-bar button[aria-label="말씀"],
 html.hide-legacy-quests .world-bar button[aria-label="캐릭터"] {display:none!important}
+
+/* ── 캠프 입장 화면(이름·캐릭터): camp/entry.js ── */
+.camp-entry {position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:18px;overflow:auto;
+  background:radial-gradient(circle at 28% 18%,#176657d9,#06211fe8 72%)}
+.camp-entry-card {width:min(460px,100%);background:var(--paper);color:var(--ink);border:1px solid #b9cfbf;
+  border-radius:24px;box-shadow:0 22px 60px #041b1cb3;padding:24px 24px 20px;display:grid;gap:10px}
+.camp-entry-eyebrow {font-size:.78rem;font-weight:700;letter-spacing:.02em;color:var(--green)}
+.camp-entry-card h2 {font-size:clamp(1.4rem,4vw,1.75rem);color:var(--deep)}
+.camp-entry-hint {margin:0;font-size:.9rem;color:var(--muted);line-height:1.45}
+.camp-entry-field {display:grid;gap:5px;font-size:.82rem;font-weight:700;color:var(--deep);margin-top:2px}
+.camp-entry-field input {font-size:1.05rem;font-weight:700}
+.camp-entry-looks {border:0;padding:0;margin:2px 0 0;display:grid;gap:6px;min-width:0}
+.camp-entry-looks legend {font-size:.82rem;font-weight:700;color:var(--deep);padding:0;margin-bottom:5px}
+.look-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.look-card {display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 7px;min-height:0;
+  border-radius:14px;border:2px solid var(--line);background:#f6f8f1;font-weight:600}
+.look-card:hover:enabled {border-color:#8fbf9f}
+.look-card.selected {border-color:#c9972f;background:#fff6dd;box-shadow:0 0 0 2px #e8c87266}
+.look-swatch {width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+  box-shadow:inset 0 -6px 0 #0000001f,0 2px 5px #00000026;font-size:1.15rem}
+.look-name {font-size:.74rem;line-height:1.15;color:var(--deep);word-break:keep-all;text-align:center}
+.camp-entry-go {margin-top:6px;min-height:50px;border-radius:999px;font-size:1.02rem;font-weight:800;color:#22352b;
+  border:1px solid #c2a04a;background:linear-gradient(#f7e2a6,#eac770)}
+.camp-entry-go:hover:enabled {filter:brightness(1.04)}
+.camp-entry-go:disabled {filter:grayscale(.35);opacity:.55;cursor:not-allowed}
+.camp-entry-note {font-size:.74rem;color:var(--muted);text-align:center}
+@media (max-width:420px) { .look-grid {grid-template-columns:repeat(2,minmax(0,1fr))} }

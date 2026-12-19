@@ -3,6 +3,8 @@
 // - 화면 오른쪽 아래에 '미션' 패널과 '함께 대화' 패널을 그리고, 완주 소식은 화면 위 띠(토스트)로 알린다.
 // - 3D 아바타 말풍선은 hooks.onBubble 로 world-actors 에 넘긴다.
 import { campRoomUrl } from './config.js';
+import { unlockSfx, playStartBeep, playFinishFanfare } from './world-sfx.js';
+import { guideForPlace, toggleGuideAudio, onGuideAudioChange, stopGuideAudio } from './guide-audio.js';
 
 const CHAT_MAX = 200;
 const CHAT_HISTORY_MAX = 30;
@@ -17,9 +19,9 @@ function node(tag, className, text) {
   return n;
 }
 
-export function createCampRoom({ token, name, hooks = {} }) {
+export function createCampRoom({ token, name, look = '', hooks = {} }) {
   const state = {
-    id: null, name: name || '', missions: [], progress: {}, chat: [], players: new Map(),
+    id: null, name: name || '', look: look || '', missions: [], progress: {}, chat: [], players: new Map(),
     online: 0, ws: null, closed: false, retry: 0, reconnectTimer: null,
     serverAt: 0, perfAt: 0, selected: null, error: '', errorUntil: 0, chatOpen: false
   };
@@ -44,6 +46,8 @@ export function createCampRoom({ token, name, hooks = {} }) {
   const missionName = node('strong', 'mission-name');
   const missionDesc = node('p', 'mission-desc');
   const missionRule = node('p', 'mission-rule');
+  const guideRow = node('div', 'mission-guide');
+  guideRow.id = 'mission-guide';
   const missionStatusRow = node('div', 'mission-status-row');
   const missionStatus = node('span', 'mission-status');
   const missionStart = node('button', 'mission-start', '출발');
@@ -59,7 +63,7 @@ export function createCampRoom({ token, name, hooks = {} }) {
   missionTabs.id = 'mission-tabs'; missionName.id = 'mission-name'; missionDesc.id = 'mission-desc'; missionRule.id = 'mission-rule';
   missionStatus.id = 'mission-status'; missionNow.id = 'mission-now';
   missionFinishers.id = 'mission-finishers'; missionTop.id = 'mission-top'; missionScores.id = 'mission-scores';
-  missionBody.append(missionTabs, missionName, missionDesc, missionRule, missionStatusRow, missionNow,
+  missionBody.append(missionTabs, missionName, missionDesc, missionRule, guideRow, missionStatusRow, missionNow,
     node('h3', null, '이번 판 도착 순서'), missionFinishers, topTitle, missionTop, scoreTitle, missionScores);
   missionCard.append(missionHead, missionBody);
 
@@ -95,6 +99,58 @@ export function createCampRoom({ token, name, hooks = {} }) {
   chatNote.id = 'chat-note';
   chatBody.append(chatList, chatForm, chatNote);
   chatCard.append(chatHead, chatBody);
+  chatHead.classList.add('chat-drag');
+  chatHead.title = '끌어서 옮길 수 있어요';
+
+  // 대화창 끌어 옮기기(마우스·터치). 위치는 localStorage 에 기억한다.
+  const CHAT_POS_KEY = 'ss-camp.chatPos.v1';
+  function clampChat(left, top) {
+    const w = chatCard.offsetWidth || 280, h = chatCard.offsetHeight || 200;
+    return { left: Math.max(4, Math.min(window.innerWidth - w - 4, left)), top: Math.max(4, Math.min(window.innerHeight - h - 4, top)) };
+  }
+  function placeChat(left, top) {
+    const pos = clampChat(left, top);
+    chatCard.style.left = pos.left + 'px'; chatCard.style.top = pos.top + 'px';
+    chatCard.style.right = 'auto'; chatCard.style.bottom = 'auto';
+    return pos;
+  }
+  function restoreChatPos() {
+    if (getComputedStyle(chatCard).position !== 'absolute') return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHAT_POS_KEY) || 'null');
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) placeChat(saved.left, saved.top);
+    } catch { /* ignore */ }
+  }
+  let chatDrag = null;
+  chatHead.addEventListener('pointerdown', ev => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    if (ev.target.closest('button')) return;
+    if (getComputedStyle(chatCard).position !== 'absolute') return;
+    const rect = chatCard.getBoundingClientRect();
+    chatDrag = { id: ev.pointerId, dx: ev.clientX - rect.left, dy: ev.clientY - rect.top };
+    try { chatHead.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+    chatCard.classList.add('dragging');
+    ev.preventDefault();
+  });
+  chatHead.addEventListener('pointermove', ev => {
+    if (!chatDrag || ev.pointerId !== chatDrag.id) return;
+    placeChat(ev.clientX - chatDrag.dx, ev.clientY - chatDrag.dy);
+  });
+  function endChatDrag(ev) {
+    if (!chatDrag || (ev && ev.pointerId !== chatDrag.id)) return;
+    chatDrag = null;
+    chatCard.classList.remove('dragging');
+    try {
+      const rect = chatCard.getBoundingClientRect();
+      localStorage.setItem(CHAT_POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+    } catch { /* ignore */ }
+  }
+  chatHead.addEventListener('pointerup', endChatDrag);
+  chatHead.addEventListener('pointercancel', endChatDrag);
+  window.addEventListener('resize', () => {
+    if (getComputedStyle(chatCard).position !== 'absolute' || !chatCard.style.left) return;
+    placeChat(parseFloat(chatCard.style.left) || 0, parseFloat(chatCard.style.top) || 0);
+  });
 
   dock.append(missionCard, chatCard);
   const toast = node('div', 'net-toast');
@@ -138,6 +194,7 @@ export function createCampRoom({ token, name, hooks = {} }) {
   });
 
   missionStart.addEventListener('click', () => {
+    unlockSfx(); // 사용자 클릭에서 오디오를 풀어 둔다(출발·완주 효과음)
     if (!state.selected || !state.ws || state.ws.readyState !== 1) return;
     state.ws.send(JSON.stringify({ t: 'mission', op: 'start', missionId: state.selected }));
   });
@@ -164,7 +221,7 @@ export function createCampRoom({ token, name, hooks = {} }) {
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(m.id === state.selected));
       b.append(node('small', null, '미션 ' + m.order), node('span', null, m.title));
-      b.onclick = () => { state.selected = m.id; state.error = ''; renderMission(true); };
+      b.onclick = () => { state.selected = m.id; state.error = ''; renderMission(true); hooks.onActiveMission?.(m.id); };
       return b;
     }));
   }
@@ -184,6 +241,45 @@ export function createCampRoom({ token, name, hooks = {} }) {
   }
 
   // 미션 패널 그리기. 매 200ms 타이머에서도 불리므로 바뀌는 값만 갱신한다.
+  // 미션의 출발·도착 지명 '안내 듣기' 버튼(성령말씀 돌 안내 음성). 음성이 없는 곳은 없다고 표시한다.
+  let lastGuideKey = '', playingPlace = null;
+  function syncGuideButtons() {
+    for (const b of guideRow.querySelectorAll('button.guide-audio-btn')) {
+      const placeId = b.dataset.place;
+      const g = guideForPlace(placeId);
+      const on = playingPlace === placeId;
+      b.textContent = (on ? '⏹ ' : '🎧 ') + (g?.place || '') + ' 안내 ' + (on ? '멈추기' : '듣기');
+      b.classList.toggle('playing', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+  }
+  onGuideAudioChange(key => { playingPlace = key; syncGuideButtons(); });
+  function renderGuide(m) {
+    const key = m.id;
+    if (lastGuideKey === key) return;
+    lastGuideKey = key;
+    guideRow.replaceChildren();
+    const seen = new Set();
+    for (const end of [m.goal, m.start]) {
+      const placeId = end?.placeId;
+      if (!placeId || seen.has(placeId)) continue;
+      seen.add(placeId);
+      const g = guideForPlace(placeId);
+      if (!g) continue;
+      if (g.url) {
+        const b = node('button', 'guide-audio-btn');
+        b.type = 'button'; b.dataset.place = placeId;
+        b.onclick = () => { unlockSfx(); toggleGuideAudio(placeId); };
+        guideRow.append(b);
+      } else {
+        const s = node('small', 'guide-none', '🔇 ' + g.place + ' 안내 음성 없음');
+        s.title = g.note || '';
+        guideRow.append(s);
+      }
+    }
+    syncGuideButtons();
+  }
+
   function renderMission(rebuild = false) {
     const m = selectedMission();
     if (!m) {
@@ -198,6 +294,7 @@ export function createCampRoom({ token, name, hooks = {} }) {
     missionName.textContent = '미션 ' + m.order + ' · ' + m.title;
     missionDesc.textContent = m.description;
     missionDesc.title = m.description;
+    renderGuide(m);
     missionRule.textContent = '1위 ' + m.points[0] + '점 · 2위 ' + m.points[1] + '점 · 3위 ' + m.points[2] + '점 · 그 밖에 완주한 사람 모두 ' + m.finishPoints + '점';
     const me = state.id;
     const racingMe = (p.racing || []).find(r => r.id === me);
@@ -284,6 +381,8 @@ export function createCampRoom({ token, name, hooks = {} }) {
         if (!state.selected) state.selected = state.missions[0]?.id || null;
         hooks.onPeers?.(peerList());
         hooks.onOnline?.(state.online);
+        hooks.onMissions?.(state.missions);
+        hooks.onActiveMission?.(state.selected);
         renderChat(); renderMission(true);
         break;
       }
@@ -326,7 +425,9 @@ export function createCampRoom({ token, name, hooks = {} }) {
         break;
       case 'mission': {
         if (msg.missionId && msg.progress) state.progress[msg.missionId] = msg.progress;
+        if (msg.event === 'start' && msg.id === state.id) playStartBeep();
         if (msg.event === 'finish') {
+          if (msg.id === state.id) playFinishFanfare();
           if (msg.announcement) showToast('🏁 ' + msg.announcement);
           const bubble = ['🥇', '🥈', '🥉'][msg.place - 1] || '';
           hooks.onBubble?.(msg.id === state.id ? 'mine' : msg.id, msg.name,
@@ -355,7 +456,7 @@ export function createCampRoom({ token, name, hooks = {} }) {
   function connect() {
     if (state.closed) return;
     let ws;
-    try { ws = new WebSocket(campRoomUrl(token, state.name)); }
+    try { ws = new WebSocket(campRoomUrl(token, state.name, state.look)); }
     catch { scheduleReconnect(); return; }
     state.ws = ws;
     ws.onopen = () => {
@@ -389,8 +490,9 @@ export function createCampRoom({ token, name, hooks = {} }) {
     if (!state.closed) renderMission(false);
   }, 200);
 
-  if (window.innerWidth >= 900) setChatOpen(true);
+  if (window.innerWidth >= 900) { setChatOpen(true); restoreChatPos(); }
   else { missionBody.hidden = true; missionToggle.textContent = '펼치기'; missionToggle.setAttribute('aria-expanded', 'false'); }
+  document.addEventListener('pointerdown', unlockSfx, { once: true, capture: true });
   connect();
   renderMission(true);
 
@@ -402,6 +504,7 @@ export function createCampRoom({ token, name, hooks = {} }) {
     peers: peerList,
     destroy() {
       state.closed = true;
+      stopGuideAudio();
       clearInterval(tickTimer);
       clearTimeout(toastTimer);
       clearTimeout(state.reconnectTimer);

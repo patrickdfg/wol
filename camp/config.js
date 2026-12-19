@@ -12,11 +12,12 @@ export function campApiUrl(route, query = '') {
   return CAMP_API_ORIGIN + '/api/camp/' + route + (query ? '?' + query : '');
 }
 
-export function campRoomUrl(token, name = '') {
+export function campRoomUrl(token, name = '', look = '') {
   const url = new URL('/api/camp/room', CAMP_API_ORIGIN);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('world', CAMP_WORLD_ID);
   if (token) url.searchParams.set('token', token);
   if (name) url.searchParams.set('name', name);
+  if (look) url.searchParams.set('look', look);
   return url.href;
 }
