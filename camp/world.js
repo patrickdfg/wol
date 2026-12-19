@@ -52,6 +52,8 @@ export function renderWorld(ctx) {
   const frame = document.createElement('iframe');
   frame.title = '월명동 캠프 월드';
   frame.className = 'world-frame';
+  frame.setAttribute('allow', 'fullscreen; gamepad');
+  frame.allowFullscreen = true;
   frame.srcdoc = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${CAMP_CONNECT_SRC} blob: data:; media-src 'self' blob:; object-src 'none'">
@@ -68,7 +70,7 @@ export function renderWorld(ctx) {
     shell.classList.toggle('wide',enabled);
     frame.contentDocument?.body?.classList.toggle('wide',enabled);
     if (enabled) restore.focus({preventScroll:true});
-    else frame.contentDocument?.querySelector('.top summary')?.focus({preventScroll:true});
+    else frame.contentDocument?.querySelector('#tab-settings')?.focus({preventScroll:true});
   }
   restore.onclick = () => wide(false);
   bar.append(restore);

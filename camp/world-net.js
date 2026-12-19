@@ -35,14 +35,20 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
   const dock = node('div', 'camp-dock');
   dock.id = 'camp-dock';
 
-  const missionCard = node('section', 'dock-card mission-card');
-  const missionHead = node('header');
+  // 미션·대화 패널은 처음에는 모두 닫아 두고 상단 메뉴 알약(대화·미션)으로 연다.
+  // 미션은 가운데 모달 카드(색 헤더 + 빨간 X), 대화는 왼쪽 위 알약 밑에 뜨는 작은 창.
+  const missionCard = node('section', 'dock-card mission-card hud-panel modal');
+  missionCard.hidden = true;
+  missionCard.setAttribute('role', 'dialog');
+  missionCard.setAttribute('aria-label', '미션');
+  const missionHead = node('header', 'modal-head head-missions');
   const missionTitle = node('h2', null, '🏁 미션');
-  const missionToggle = node('button', 'dock-toggle', '접기');
-  missionToggle.type = 'button';
-  missionToggle.setAttribute('aria-expanded', 'true');
-  missionHead.append(missionTitle, missionToggle);
-  const missionBody = node('div', 'dock-body');
+  const missionClose = node('button', 'modal-x', '✕');
+  missionClose.type = 'button';
+  missionClose.setAttribute('aria-label', '미션 닫기');
+  missionClose.onclick = () => hooks.onClose?.('missions');
+  missionHead.append(missionTitle, missionClose);
+  const missionBody = node('div', 'dock-body modal-body');
   const missionTabs = node('div', 'mission-tabs');
   missionTabs.setAttribute('role', 'tablist');
   const missionName = node('strong', 'mission-name');
@@ -69,18 +75,19 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
     node('h3', null, '이번 판 도착 순서'), missionFinishers, topTitle, missionTop, scoreTitle, missionScores);
   missionCard.append(missionHead, missionBody);
 
-  const chatCard = node('section', 'dock-card chat-card');
-  const chatHead = node('header');
+  const chatCard = node('section', 'dock-card chat-card hud-panel chat-panel');
+  chatCard.hidden = true;
+  const chatHead = node('header', 'chat-head');
   const chatTitle = node('h2', null, '💬 함께 대화');
   const chatUnread = node('span', 'chat-unread');
   chatUnread.hidden = true;
-  const chatToggle = node('button', 'dock-toggle', '열기');
-  chatToggle.type = 'button';
-  chatToggle.setAttribute('aria-expanded', 'false');
-  chatHead.append(chatTitle, chatUnread, chatToggle);
+  const chatClose = node('button', 'panel-close', '✕');
+  chatClose.type = 'button';
+  chatClose.setAttribute('aria-label', '대화 닫기');
+  chatClose.onclick = () => hooks.onClose?.('chat');
+  chatHead.append(chatTitle, chatUnread, chatClose);
   const chatBody = node('div', 'dock-body');
   chatBody.id = 'chat-body';
-  chatBody.hidden = true;
   const chatList = node('ul', 'chat-list');
   chatList.id = 'chat-list';
   chatList.setAttribute('aria-live', 'polite');
@@ -104,8 +111,9 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
   chatHead.classList.add('chat-drag');
   chatHead.title = '끌어서 옮길 수 있어요';
 
-  // 대화창 끌어 옮기기(마우스·터치). 위치는 localStorage 에 기억한다.
+  // 대화창 끌어 옮기기(마우스·터치). 위치는 localStorage 에 기억한다. 좁은 휴대전화에서는 고정 배치.
   const CHAT_POS_KEY = 'ss-camp.chatPos.v1';
+  const canDragChat = () => window.innerWidth >= 700;
   function clampChat(left, top) {
     const w = chatCard.offsetWidth || 280, h = chatCard.offsetHeight || 200;
     return { left: Math.max(4, Math.min(window.innerWidth - w - 4, left)), top: Math.max(4, Math.min(window.innerHeight - h - 4, top)) };
@@ -116,8 +124,11 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
     chatCard.style.right = 'auto'; chatCard.style.bottom = 'auto';
     return pos;
   }
+  function clearChatPos() {
+    chatCard.style.left = ''; chatCard.style.top = ''; chatCard.style.right = ''; chatCard.style.bottom = '';
+  }
   function restoreChatPos() {
-    if (getComputedStyle(chatCard).position !== 'absolute') return;
+    if (!canDragChat()) { clearChatPos(); return; }
     try {
       const saved = JSON.parse(localStorage.getItem(CHAT_POS_KEY) || 'null');
       if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) placeChat(saved.left, saved.top);
@@ -127,7 +138,7 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
   chatHead.addEventListener('pointerdown', ev => {
     if (ev.button !== undefined && ev.button !== 0) return;
     if (ev.target.closest('button')) return;
-    if (getComputedStyle(chatCard).position !== 'absolute') return;
+    if (!canDragChat() || getComputedStyle(chatCard).position !== 'absolute') return;
     const rect = chatCard.getBoundingClientRect();
     chatDrag = { id: ev.pointerId, dx: ev.clientX - rect.left, dy: ev.clientY - rect.top };
     try { chatHead.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
@@ -150,6 +161,7 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
   chatHead.addEventListener('pointerup', endChatDrag);
   chatHead.addEventListener('pointercancel', endChatDrag);
   window.addEventListener('resize', () => {
+    if (!canDragChat()) { clearChatPos(); return; }
     if (getComputedStyle(chatCard).position !== 'absolute' || !chatCard.style.left) return;
     placeChat(parseFloat(chatCard.style.left) || 0, parseFloat(chatCard.style.top) || 0);
   });
@@ -159,31 +171,27 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
   toast.id = 'net-toast';
   toast.setAttribute('role', 'status');
   toast.hidden = true;
-  document.body.append(dock, toast);
+  (document.getElementById('stage') || document.body).append(dock, toast);
 
   let unread = 0;
   let toastTimer = null;
 
   function setChatOpen(open) {
+    open = !!open;
     state.chatOpen = open;
-    chatBody.hidden = !open;
-    chatToggle.textContent = open ? '접기' : '열기';
-    chatToggle.setAttribute('aria-expanded', String(open));
+    chatCard.hidden = !open;
     if (open) {
-      unread = 0; chatUnread.hidden = true; chatUnread.textContent = '';
+      unread = 0; chatUnread.hidden = true; chatUnread.textContent = ''; hooks.onUnread?.(0);
+      restoreChatPos();
       scrollChat();
     }
   }
+  function setMissionOpen(open) {
+    open = !!open;
+    missionCard.hidden = !open;
+    if (open) renderMission(true);
+  }
   function scrollChat() { chatList.scrollTop = chatList.scrollHeight; }
-
-  missionToggle.onclick = () => {
-    const open = !missionBody.hidden;
-    missionBody.hidden = open;
-    missionToggle.textContent = open ? '펼치기' : '접기';
-    missionToggle.setAttribute('aria-expanded', String(!open));
-    if (!open) renderMission(true);
-  };
-  chatToggle.onclick = () => setChatOpen(!state.chatOpen);
 
   chatForm.addEventListener('submit', ev => {
     ev.preventDefault();
@@ -427,7 +435,7 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
         state.chat.push(entry);
         if (state.chat.length > CHAT_HISTORY_MAX) state.chat.splice(0, state.chat.length - CHAT_HISTORY_MAX);
         renderChat();
-        if (!state.chatOpen) { unread++; chatUnread.hidden = false; chatUnread.textContent = String(unread); }
+        if (!state.chatOpen) { unread++; chatUnread.hidden = false; chatUnread.textContent = String(unread); hooks.onUnread?.(unread); }
         hooks.onBubble?.(msg.id === state.id ? 'mine' : msg.id, msg.name, msg.text);
         break;
       }
@@ -463,6 +471,7 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
         break;
       case 'reset':
         state.chat = [];
+        unread = 0; chatUnread.hidden = true; chatUnread.textContent = ''; hooks.onUnread?.(0);
         for (const m of state.missions) state.progress[m.id] = { missionId: m.id, roundNo: 1, finishers: [], racing: [], scores: [], top: [] };
         renderChat(); renderMission(true);
         break;
@@ -503,19 +512,19 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
     return true;
   }
 
-  // 경과 시간·버튼 상태 갱신
+  // 경과 시간·버튼 상태 갱신 (미션 패널이 열려 있을 때만)
   const tickTimer = setInterval(() => {
-    if (!state.closed) renderMission(false);
+    if (!state.closed && !missionCard.hidden) renderMission(false);
   }, 200);
 
-  if (window.innerWidth >= 900) { setChatOpen(true); restoreChatPos(); }
-  else { missionBody.hidden = true; missionToggle.textContent = '펼치기'; missionToggle.setAttribute('aria-expanded', 'false'); }
   document.addEventListener('pointerdown', unlockSfx, { once: true, capture: true });
   connect();
   renderMission(true);
 
   return {
     sendMove,
+    setMissionOpen,
+    setChatOpen,
     // 꾸미기(옷 색·아이템)를 바꿔 방에 바로 알린다. 연결 전이면 다음 연결 주소에 실린다.
     setLook(look, items) {
       state.look = look || '';

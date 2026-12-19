@@ -184,6 +184,8 @@ html.hide-legacy-quests .world-bar button[aria-label="오늘의 R퀘스트"],
 html.hide-legacy-quests .world-bar button[aria-label="체크표"],
 html.hide-legacy-quests .world-bar button[aria-label="말씀"],
 html.hide-legacy-quests .world-bar button[aria-label="캐릭터"] {display:none!important}
+/* 월드 안의 상단 카테고리 메뉴 바가 홈·메뉴를 맡으므로 바깥 바는 넓게 보기(wide)일 때만 띄운다. */
+html.hide-legacy-quests .world-shell:not(.wide) .world-bar {display:none!important}
 
 /* ── 캠프 입장 화면(이름·캐릭터): camp/entry.js ── */
 .camp-entry {position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:18px;overflow:auto;

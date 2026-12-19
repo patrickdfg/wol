@@ -27,87 +27,106 @@ const icons={
   talk:'M21 11a9 8 0 0 1-9 8l-3-.4L3 21l1.5-5.5A9 8 0 1 1 21 11ZM8 11h.2m3.7 0h.2m3.7 0h.2',
   lock:'M5 10h14v11H5Zm3 0V7a4 4 0 1 1 8 0v3m-4 4v3',
   info:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 11v5m0-9v.5',
+  home:'M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1Z',
+  flag:'M5 21V4m0 1h13l-2.6 4L18 13H5',
+  collapse:'M9 4v5H4m11 0V4h5M20 15h-5v5M4 15h5v5',
 };
 const icon=name=>`<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 const ui = `<main>
-  <div class="top">
-    <h1 class="sr">월명동 탐방</h1>
+  <h1 class="sr">월명동 탐방</h1>
+  <header class="hud-pills" role="toolbar" aria-label="캠프 메뉴">
+    <button type="button" class="hud-pill" id="tab-home" aria-label="캠프 홈" title="캠프 홈">${icon('home')}</button>
+    <button type="button" class="hud-pill" id="tab-missions" aria-label="미션" title="미션" aria-controls="camp-dock" aria-expanded="false">${icon('flag')}</button>
+    <button type="button" class="hud-pill" id="tab-chat" aria-label="대화" title="대화" aria-controls="camp-dock" aria-expanded="false">${icon('talk')}<i class="hud-dot" id="chat-dot" hidden></i></button>
+    <button type="button" class="hud-pill" id="tab-decorate" aria-label="꾸미기" title="꾸미기" aria-controls="decorate-panel" aria-expanded="false"><span class="hud-emoji" aria-hidden="true">🎨</span></button>
+    <button type="button" class="hud-pill" id="tab-map" aria-label="지도와 목적지" title="지도" aria-controls="map-panel" aria-expanded="false">${icon('map')}</button>
+    <button type="button" class="hud-pill" id="tab-settings" aria-label="조작 설정" title="조작 설정" aria-controls="settings-panel" aria-expanded="false">${icon('settings')}</button>
+    <button type="button" class="hud-pill" id="tab-fullscreen" aria-label="전체 화면" title="전체 화면" aria-pressed="false">${icon('expand')}</button>
+    <span class="hud-online" id="online-badge" title="지금 접속한 사람" aria-label="지금 접속한 사람">${icon('people')}<b id="online">—</b></span>
+  </header>
+  <div class="legacy-record" hidden>
     <div class="record" role="group" aria-label="내 탐방 기록">
       <div class="score">${icon('star')}<span class="sr">누적 점수 </span><strong id="score">—</strong></div>
       <div class="quests">R퀘스트 <b id="completed">—</b></div>
       <progress id="quest-progress" aria-label="R퀘스트 완료" hidden></progress>
-      <div id="population"><span>${icon('people')}<span class="sr">회차 </span>접속 <b id="online"></b></span>
+      <div id="population"><span>${icon('people')}<span class="sr">회차 </span>접속 <b id="online-old"></b></span>
         <span>${icon('paw')}<span class="sr">내 </span>포획 <b id="caught"></b></span></div>
-    </div>
-    <div class="top-tools">
-      <details id="controls"><summary>${icon('settings')}조작 설정</summary>
-        <div class="settings">
-          <header>조작 설정<button id="close-settings" aria-label="조작 설정 닫기">${icon('close')}</button></header>
-          <div id="instructions">
-            <p><b>이동</b>조이스틱을 밀거나 방향키·WASD로 걷고 Shift로 달려요. Space나 점프 버튼으로 뛰어요.</p>
-            <p><b>시점</b>화면을 끌어 둘러보세요(컴퓨터는 마우스 오른쪽 버튼으로 끌어요). 두 손가락이나 휠, I·O 키로 확대·축소하고 0 키로 되돌려요.</p>
-            <p><b>탐방</b>목적지를 고르고 ‘길 따라 걷기’를 누르세요. 가까운 안내자나 팻말, 동물은 직접 눌러도 돼요.</p>
-          </div>
-          <label><input id="flip-x" type="checkbox"> 좌우 반전</label>
-          <label><input id="flip-y" type="checkbox"> 상하 반전</label>
-          <label><input id="reduce" type="checkbox"> 간단한 효과</label>
-          <label><input id="tap-walk" type="checkbox"> 바닥 눌러서 걷기 (기본 꺼짐)</label>
-          <button type="button" id="wide-view">${icon('expand')}탐방 화면 넓게 보기</button>
-        </div>
-      </details>
-      <button id="decorate" class="decorate-button" type="button" aria-controls="decorate-panel" aria-expanded="false"><span aria-hidden="true">🎨</span><span>꾸미기</span></button>
     </div>
   </div>
   <div id="stage">
     <canvas id="land" tabindex="0" aria-label="월명동 3D 가상공간" aria-describedby="instructions"></canvas>
-    <aside aria-label="회차 인구밀도 지도">
-      <div class="map-buttons">
-        <button id="map-toggle" aria-controls="mini legend" aria-expanded="true">${icon('map')}<span>지도 접기</span></button>
-        <button id="map-reset" hidden>경로 맞춤</button>
-        <button id="smaller" aria-label="지도 축소">−</button><button id="larger" aria-label="지도 확대">＋</button>
-        <button id="close-map" hidden aria-label="큰 지도 닫기">${icon('close')}</button>
+    <div id="panel-backdrop" class="panel-backdrop" hidden></div>
+    <aside id="map-panel" class="hud-panel modal map-panel" role="dialog" aria-label="지도와 목적지" hidden>
+      <header class="modal-head head-map">
+        <h2>${icon('map')}지도</h2>
+        <div class="map-buttons">
+          <button id="map-reset" hidden>경로 맞춤</button>
+          <button id="smaller" aria-label="지도 축소">−</button><button id="larger" aria-label="지도 확대">＋</button>
+          <button id="big-map" aria-label="큰 지도 보기" aria-haspopup="dialog" title="큰 지도 보기">${icon('expand')}</button>
+          <button id="close-map" hidden aria-label="큰 지도 닫기">${icon('close')}</button>
+        </div>
+        <button id="close-map-panel" class="modal-x" aria-label="지도 닫기">${icon('close')}</button>
+      </header>
+      <div class="modal-body">
+        <canvas id="mini" role="img" aria-label="월명동 전체 지도 · 내 위치와 퀘스트 장소" aria-describedby="distance legend"></canvas>
+        <small id="legend">
+          <span>${icon('arrow')}내 위치</span>
+          <span><i></i>혼잡<span class="sr">도는 노랑에서 빨강으로 갈수록 높아요</span></span>
+        </small>
+        <div class="map-route">
+          <span id="distance">${icon('arrow')}${icon('check')}<span class="sr" id="destination"></span><span id="measure"></span><strong></strong></span>
+          <div class="route">
+            <label for="place">${icon('pin')}<span>목적지</span></label><select id="place"></select>
+          </div>
+          <button id="guide" disabled>${icon('route')}<span>길 따라 걷기</span></button>
+          <div class="arrival">
+            <button id="mission" aria-describedby="distance">${icon('lock')}<span>미션 열기</span></button>
+            <button id="prayer" hidden>기도 미션 열기</button>
+            <button id="talk" hidden>${icon('talk')}안내 듣기</button>
+            <button id="catch" hidden>${icon('paw')}<span>포획</span></button>
+          </div>
+          <div id="sign-list" hidden>
+            <label for="sign-select">가까운 작품 팻말</label><select id="sign-select"></select>
+            <button id="read-sign">선택한 작품 읽기</button>
+          </div>
+          <progress id="walk-progress" aria-label="안내 경로 진행률" hidden></progress>
+        </div>
       </div>
-      <canvas id="mini" role="img" aria-label="월명동 전체 지도 · 내 위치와 퀘스트 장소" aria-describedby="distance legend"></canvas>
-      <small id="legend">
-        <span>${icon('arrow')}내 위치</span>
-        <span><i></i>혼잡<span class="sr">도는 노랑에서 빨강으로 갈수록 높아요</span></span>
-        <button id="big-map" aria-label="큰 지도 보기" aria-haspopup="dialog" title="큰 지도 보기">${icon('expand')}</button>
-      </small>
     </aside>
     <dialog id="map-dialog" aria-label="월명동 큰 지도"></dialog>
     <div id="stick" role="group" aria-label="이동 조이스틱"><i></i>
       <svg viewBox="0 0 100 100" aria-hidden="true"><path d="m44 13 6-5 6 5M87 44l5 6-5 6M56 87l-6 5-6-5M13 56l-5-6 5-6"/></svg>
     </div>
-    <button id="jump" type="button" aria-label="점프"><span class="jump-icon" aria-hidden="true">⤒</span><span class="jump-label">점프</span></button>
-    <section id="decorate-panel" class="decorate-panel" role="dialog" aria-label="꾸미기" hidden>
-      <header><h2>꾸미기</h2><button id="decorate-close" type="button" aria-label="꾸미기 닫기">${icon('close')}</button></header>
-      <div id="decorate-body"></div>
-      <small class="decorate-note">지금은 모두 자유롭게 입어 볼 수 있어요. 바꾸면 방 안 모든 사람에게 바로 보여요.</small>
+    <button id="sprint" type="button" class="sprint-btn" aria-label="스프린트" aria-pressed="false">스프린트</button>
+    <button id="jump" type="button" aria-label="점프"><svg class="jump-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5m0 0-6.5 6.5M12 5l6.5 6.5"/></svg></button>
+    <section id="decorate-panel" class="hud-panel modal decorate-panel" role="dialog" aria-label="꾸미기" hidden>
+      <header class="modal-head head-decorate"><h2>🎨 꾸미기</h2><button id="decorate-close" class="modal-x" type="button" aria-label="꾸미기 닫기">${icon('close')}</button></header>
+      <div class="modal-body">
+        <div id="decorate-body"></div>
+        <small class="decorate-note">지금은 모두 자유롭게 입어 볼 수 있어요. 바꾸면 방 안 모든 사람에게 바로 보여요.</small>
+      </div>
     </section>
+    <div id="settings-panel" class="hud-panel modal settings" role="dialog" aria-label="조작 설정" hidden>
+      <header class="modal-head head-settings"><h2>${icon('settings')}조작 설정</h2><button id="close-settings" class="modal-x" type="button" aria-label="조작 설정 닫기">${icon('close')}</button></header>
+      <div class="modal-body">
+        <div id="instructions">
+          <p><b>이동</b>조이스틱을 밀거나 방향키·WASD로 걷고 Shift나 스프린트 버튼으로 달려요. Space나 점프 버튼으로 뛰어요.</p>
+          <p><b>시점</b>화면을 끌어 둘러보세요(컴퓨터는 마우스 오른쪽 버튼으로 끌어요). 두 손가락이나 휠, I·O 키로 확대·축소하고 0 키로 되돌려요.</p>
+          <p><b>탐방</b>지도에서 목적지를 고르고 ‘길 따라 걷기’를 누르세요. 가까운 안내자나 팻말, 동물은 직접 눌러도 돼요.</p>
+        </div>
+        <label><input id="flip-x" type="checkbox"> 좌우 반전</label>
+        <label><input id="flip-y" type="checkbox"> 상하 반전</label>
+        <label><input id="reduce" type="checkbox"> 간단한 효과</label>
+        <label><input id="tap-walk" type="checkbox"> 바닥 눌러서 걷기 (기본 꺼짐)</label>
+        <button type="button" id="wide-view">${icon('expand')}탐방 화면 넓게 보기</button>
+      </div>
+    </div>
     <div class="messages">
-      <div id="status" role="status" aria-atomic="true">${icon('info')}${icon('check')}<span></span></div>
+      <div id="status" role="status" aria-atomic="true" hidden>${icon('info')}${icon('check')}<span></span></div>
       <div id="dialogue" hidden><p id="speech" role="status" hidden></p><button id="quiet" aria-label="안내 닫기">${icon('close')}</button></div>
       <button id="retry" hidden>다시 입장</button>
     </div>
   </div>
-  <section aria-label="목적지와 주변 활동">
-    <div class="route">
-      <label for="place">${icon('pin')}<span>목적지</span></label><select id="place"></select>
-      <button id="guide" disabled>${icon('route')}<span>길 따라 걷기</span></button>
-    </div>
-    <div class="arrival">
-      <span id="distance">${icon('arrow')}${icon('check')}<span class="sr" id="destination"></span><span id="measure"></span><strong></strong></span>
-      <button id="mission" aria-describedby="distance">${icon('lock')}<span>미션 열기</span></button>
-      <button id="prayer" hidden>기도 미션 열기</button>
-      <button id="talk" hidden>${icon('talk')}안내 듣기</button>
-      <button id="catch" hidden>${icon('paw')}<span>포획</span></button>
-    </div>
-    <div id="sign-list" hidden>
-      <label for="sign-select">가까운 작품 팻말</label><select id="sign-select"></select>
-      <button id="read-sign">선택한 작품 읽기</button>
-    </div>
-    <progress id="walk-progress" aria-label="안내 경로 진행률" hidden></progress>
-  </section>
 </main>`;
 const $ = id => document.getElementById(id);
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -120,11 +139,6 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   initial.look=myLook;
   initial.equipment=myItems;
   document.body.innerHTML=ui;
-  // 꾸미기 패널과 조작 설정 패널은 미션·대화 패널(.camp-dock, z-index 4)보다 위에 떠야 해서 body 바로 아래에 둔다.
-  document.body.append($('decorate-panel'));
-  const settingsPanel=document.querySelector('.settings');
-  settingsPanel.hidden=true;
-  document.body.append(settingsPanel);
   if (HIDE_LEGACY_QUESTS) document.body.classList.add('hide-legacy-quests');
   let alive=true, ready=false, fallback=false, parked=false, leaving=false, busy=false;
   let state=initial, position=initial.position, syncTime=performance.now(), scene;
@@ -156,17 +170,23 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     onBubble:(id,who,text)=>{ scene?.say(id,who,text); },
     onSnap:(x,z,rot)=>{ if(Number.isFinite(x)&&Number.isFinite(z)) player.setPosition(x,z,Number.isFinite(rot)?rot:player.rot); },
     onNameRejected:msg=>{ status(msg||'이름을 확인할 수 없어요. 입장 화면에서 이름을 다시 확인해 주세요.'); },
+    // 대화가 닫혀 있을 때 새 메시지가 오면 상단 '대화' 메뉴에 작은 점을 띄운다.
+    onUnread:n=>{ const dot=$('chat-dot'); if (dot) { dot.hidden=!n; dot.title=n?('새 대화 '+n+'개'):''; } },
+    onClose:name=>{ if (activePanel===name) setPanel(null); },
   }});
   const map=campMap($('mini'));
   let quests=[], prayerPlaceId='prayer';
   let goal=initial.places.find(p=>p.id===focusPlaceId) ?? initial.places.find(p=>p.day===day) ?? initial.places[0];
+  // 상태 안내는 잠시만 뜨는 알약 모양으로만 보여 주고(약 3초) 3D 화면을 가리지 않는다.
+  let statusTimer=0;
   const status=(text,passive=false,arrived=false)=>{
     if (!alive) return;
+    clearTimeout(statusTimer);
     const note=$('status');
-    note.querySelector('span').textContent=text;
-    note.classList.toggle('arrived',arrived);
-    note.hidden=!text || !$('dialogue').hidden && passive;
-    note.classList.toggle('walking-hint',passive);
+    note.querySelector('span').textContent=text||'';
+    note.classList.toggle('arrived',!!text && !!arrived);
+    note.hidden=!text;
+    if (text) statusTimer=setTimeout(()=>{ if (alive) note.hidden=true; }, arrived?3800:3000);
   };
   const serverNow=()=>state.now+performance.now()-syncTime;
   const distanceText=meters=>Math.round(meters).toLocaleString('ko-KR')+'m';
@@ -174,14 +194,12 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   const select=$('place');
   for (const p of initial.places) select.add(new Option(p.name+(p.provisional?' · 임시 위치':''),p.id));
   select.value=goal.id;
-  const controls=$('controls'), summary=controls.querySelector('summary');
-  const mapDialog=$('map-dialog'), mapPanel=document.querySelector('aside');
+  const mapDialog=$('map-dialog'), mapPanel=$('map-panel'), settingsPanel=$('settings-panel');
   const guideLabel=$('guide').querySelector('span');
   const missionLabel=$('mission').querySelector('span');
   const distance=$('distance'), arrow=distance.querySelector('.icon-arrow');
   const walkProgress=$('walk-progress');
-  let userSelected=false, mapChoice=null;
-  const compact=matchMedia('(max-width:700px)');
+  let userSelected=false;
   const setText=(node,text)=>{if (node.textContent!==text) node.textContent=text;};
   // 홈이나 미션에서 고른 퀘스트의 실제 배정 장소를 우선한다.
   const missionList=api('missions').then(m=>{
@@ -457,7 +475,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     const quest=questAtGoal(), prayer=goal.id===prayerPlaceId;
     const signs=!!quest?.works?.length;
     const near=gap(goal,player)<=goal.radius && (!signs || nearbySigns.some(s=>s.questId===quest.id));
-    setText($('online'),(state.online??'—')+'명');
+    setText($('online'),state.online==null?'—':state.online+'명');
     setText($('caught'),state.captureCount+'마리');
     showDistance(near);
     $('guide').disabled=!ready || leaving || (near && !walking);
@@ -490,36 +508,73 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     if (ready && near && arrivedAt!==goal) {
       arrivedAt=goal;
       if (!initialEntry || !fallback) announceArrival(initialEntry);
-      fitMapPanel();
     } else if (!near && arrivedAt) {
       arrivedAt=null;
-      fitMapPanel();
       if ($('status').classList.contains('arrived')) status('');
     }
   }
-  function closeSettings() {
-    controls.open=false;
-    summary.focus({preventScroll:true});
+  // ── 로블록스식 HUD: 미션·꾸미기·지도·설정은 가운데 모달 카드, 대화는 왼쪽 위 알약 밑에 뜨는 작은 창 ──
+  const panelTabs={missions:$('tab-missions'),chat:$('tab-chat'),decorate:$('tab-decorate'),map:$('tab-map'),settings:$('tab-settings')};
+  const modalPanels=new Set(['missions','decorate','map','settings']);
+  const backdrop=$('panel-backdrop');
+  let activePanel=null;
+  const mapOpen=()=>!mapPanel.hidden;
+  function setPanel(name,force){
+    let next=force===undefined?(activePanel===name?null:name):(force?name:null);
+    if (fallback && !next) next='map'; // WebGL을 못 쓰면 지도가 주 화면이라 닫지 않는다.
+    activePanel=next;
+    const modal=modalPanels.has(next);
+    if (modal) { player.keys.clear(); player.releaseJoystick(); }
+    backdrop.hidden=!modal && !(fallback && next);
+    net.setMissionOpen(next==='missions');
+    net.setChatOpen(next==='chat');
+    decoratePanel.hidden=next!=='decorate';
+    if (next==='decorate') syncDecoratePanel();
+    settingsPanel.hidden=next!=='settings';
+    mapPanel.hidden=next!=='map';
+    for (const [key,tab] of Object.entries(panelTabs)) {
+      const on=key===next;
+      tab.classList.toggle('active',on);
+      tab.setAttribute('aria-expanded',String(on));
+    }
+    if (next==='map') { map.prepare(); drawMap(); }
   }
-  $('close-settings').onclick=closeSettings;
-  controls.ontoggle=()=>{
-    settingsPanel.hidden=!controls.open;
-    if (controls.open) $('close-settings').focus({preventScroll:true});
-  };
-  controls.onfocusout=e=>{
-    if (e.relatedTarget && !controls.contains(e.relatedTarget) && !settingsPanel.contains(e.relatedTarget)) controls.open=false;
-  };
-  document.addEventListener('pointerdown',e=>{
-    if (controls.open && !controls.contains(e.target) && !settingsPanel.contains(e.target)) controls.open=false;
-  });
+  backdrop.onclick=()=>setPanel(null);
+  $('tab-home').onclick=()=>open('home');
+  for (const [key,tab] of Object.entries(panelTabs)) tab.onclick=()=>setPanel(key);
+  $('close-map-panel').onclick=()=>{setPanel('map',false);$('tab-map').focus({preventScroll:true});};
+  $('close-settings').onclick=()=>{setPanel('settings',false);$('tab-settings').focus({preventScroll:true});};
   document.addEventListener('keydown',e=>{
     if (e.key!=='Escape' || mapDialog.open) return;
-    if (!decoratePanel.hidden) { setDecorateOpen(false); decorateButton.focus({preventScroll:true}); }
-    else if (controls.open) closeSettings();
+    if (activePanel) { const tab=panelTabs[activePanel]; setPanel(null); tab?.focus({preventScroll:true}); }
     else if (!$('sign-list').hidden && $('mission').hasAttribute('aria-controls')) {closeSigns();$('mission').focus();}
     else if (!$('dialogue').hidden) $('quiet').click();
   });
-  $('wide-view').onclick=()=>{controls.open=false;wide(true);};
+  $('wide-view').onclick=()=>{setPanel(null);wide(true);};
+  // ⛶ 전체 화면: 브라우저 전체 화면을 켜고(가능하면) 가로 방향으로 잠근다.
+  const fullscreenButton=$('tab-fullscreen');
+  function syncFullscreen(){
+    const on=!!(document.fullscreenElement||document.webkitFullscreenElement);
+    fullscreenButton.classList.toggle('active',on);
+    fullscreenButton.setAttribute('aria-pressed',String(on));
+    fullscreenButton.setAttribute('aria-label',on?'전체 화면 끄기':'전체 화면');
+    fullscreenButton.title=on?'전체 화면 끄기':'전체 화면';
+    fullscreenButton.innerHTML=icon(on?'collapse':'expand');
+  }
+  fullscreenButton.onclick=async()=>{
+    try {
+      if (document.fullscreenElement||document.webkitFullscreenElement) {
+        if (document.exitFullscreen) await document.exitFullscreen(); else document.webkitExitFullscreen?.();
+      } else {
+        const root=document.documentElement;
+        if (root.requestFullscreen) await root.requestFullscreen(); else root.webkitRequestFullscreen?.();
+        try { await screen.orientation?.lock?.('landscape'); } catch {}
+      }
+    } catch { status('이 환경에서는 전체 화면을 쓸 수 없어요.'); }
+    syncFullscreen();
+  };
+  document.addEventListener('fullscreenchange',syncFullscreen);
+  document.addEventListener('webkitfullscreenchange',syncFullscreen);
   $('flip-x').onchange=e=>{player.reverseHorizontal=e.target.checked;};
   $('flip-y').onchange=e=>{player.camInvertY=e.target.checked;};
   $('reduce').checked=reduced;
@@ -532,8 +587,16 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   const jumpButton=$('jump');
   jumpButton.addEventListener('pointerdown',e=>{e.preventDefault();player.jump();});
   jumpButton.addEventListener('click',e=>{e.preventDefault();player.jump();});
+  // 스프린트 토글: 누르면 달리기 상태가 유지된다(다시 누르면 걷기).
+  const sprintButton=$('sprint');
+  function setSprint(on){
+    player.runToggle=!!on;
+    sprintButton.classList.toggle('active',player.runToggle);
+    sprintButton.setAttribute('aria-pressed',String(player.runToggle));
+  }
+  sprintButton.onclick=()=>setSprint(!player.runToggle);
   // ── 인월드 꾸미기(옷 색·아이템) 패널 — 바꾸면 내 아바타·저장값·방 안 모두에 바로 반영된다 ──
-  const decorateButton=$('decorate'), decoratePanel=$('decorate-panel'), decorateBody=$('decorate-body');
+  const decorateButton=$('tab-decorate'), decoratePanel=$('decorate-panel'), decorateBody=$('decorate-body');
   const decorateLookGrid=document.createElement('div'); decorateLookGrid.className='decorate-looks';
   decorateLookGrid.setAttribute('role','radiogroup'); decorateLookGrid.setAttribute('aria-label','옷 색');
   const lookButtons=CAMP_LOOKS.map(l=>{
@@ -576,44 +639,24 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     if(scene) scene.refresh(netState(state));
     syncDecoratePanel();
   }
-  function setDecorateOpen(open){
-    decoratePanel.hidden=!open;
-    decorateButton.setAttribute('aria-expanded',String(open));
-    decorateButton.classList.toggle('active',open);
-    if(open){controls.open=false;syncDecoratePanel();}
-  }
-  decorateButton.onclick=()=>setDecorateOpen(decoratePanel.hidden);
-  $('decorate-close').onclick=()=>{setDecorateOpen(false);decorateButton.focus({preventScroll:true});};
+  $('decorate-close').onclick=()=>{setPanel('decorate',false);decorateButton.focus({preventScroll:true});};
   syncDecoratePanel();
   function drawMap() {
-    if (!$('mini').hidden) map.draw(player,state,goal,questAtGoal()?.releaseDay,route,fallback,routeIndex);
+    if (mapOpen()) map.draw(player,state,goal,questAtGoal()?.releaseDay,route,fallback,routeIndex);
   }
   $('larger').onclick=()=>{map.zoom(1.65);drawMap();};
   $('smaller').onclick=()=>{map.zoom(1/1.65);drawMap();};
   $('map-reset').onclick=()=>{map.reset();drawMap();};
-  // 휴대전화에서 도착 순간에는 팻말과 안내자에게 자리를 내준다. 직접 고른 상태는 유지한다.
-  function fitMapPanel() {
-    const hidden=!fallback && !mapDialog.open && (mapChoice ?? (compact.matches && !!arrivedAt));
-    if (hidden===$('mini').hidden) return;
-    $('mini').hidden=hidden;$('legend').hidden=hidden;
-    $('smaller').hidden=hidden;$('larger').hidden=hidden;
-    $('map-toggle').querySelector('span').textContent=hidden?'지도 보기':'지도 접기';
-    $('map-toggle').setAttribute('aria-expanded',String(!hidden));
-    drawMap();
-  }
-  $('map-toggle').onclick=()=>{mapChoice=!$('mini').hidden;fitMapPanel();};
-  compact.onchange=fitMapPanel;
   function expandMap(expand) {
-    $('map-toggle').hidden=fallback || expand;
     $('map-reset').hidden=!expand;
     $('close-map').hidden=!expand;
     $('big-map').hidden=expand;
     if (expand) {
       player.keys.clear();player.releaseJoystick();
-      mapDialog.append(mapPanel);mapDialog.showModal();$('close-map').focus();
+      mapDialog.append(mapPanel);mapPanel.hidden=false;mapDialog.showModal();$('close-map').focus();
     } else {
-      mapDialog.before(mapPanel);fitMapPanel();
-      ($('mini').hidden?$('map-toggle'):$('big-map')).focus({preventScroll:true});
+      mapDialog.before(mapPanel);mapPanel.hidden=activePanel!=='map';
+      $('big-map').focus({preventScroll:true});
     }
     drawMap();
   }
@@ -627,7 +670,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     if (document.hidden || !ready || leaving) return;
     const dt=Math.min(0.09,(t-updateClock)/1000);
     updateClock=t;
-    if (!$('mini').hidden) map.prepare();
+    if (mapOpen()) map.prepare();
     advance();player.update(dt);
     scene?.draw(dt,state,serverNow(),reduced);
     if (netDirty && scene && t-lastNetRefresh>70) { scene.refresh(netState(state)); netDirty=false; lastNetRefresh=t; }
@@ -669,12 +712,11 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   }).catch(()=>{
     if (!alive) return;
     fallback=true;document.body.classList.add('flat');
-    fitMapPanel();
-    $('map-toggle').hidden=true;canvas.tabIndex=-1;
+    canvas.tabIndex=-1;
   }).finally(()=>{
     if (!alive) return;
     ready=true;player.enabled=true;updateClock=performance.now();
-    status(fallback?'3D를 사용할 수 없어 지도로 탐방합니다.':'가고 싶은 장소를 고르거나 직접 걸어가세요.',!fallback);
+    if (fallback) { status('3D를 사용할 수 없어 지도로 탐방합니다.'); setPanel('map',true); }
     updateHud(true);drawMap();
     if (effect) {
       const actors=initial.npcs.filter(n=>n.placeId===goal.id);
@@ -685,8 +727,8 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   });
   return async()=>{
     leaving=true;alive=false;cancelAnimationFrame(animFrame);cancelWalk();player.releaseJoystick();audio?.pause();
+    clearTimeout(statusTimer);
     net.destroy();
-    compact.onchange=null;
     scene?.dispose();
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     if (!parked) await park().catch(()=>{});
