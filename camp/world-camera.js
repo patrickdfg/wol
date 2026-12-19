@@ -25,7 +25,7 @@ export class CampPlayer extends LocalPlayer {
       if (!this.pointers.delete(e.pointerId)) return;
       this.pinchDist=0;
       // 다른 손가락이 아직 화면을 끌고 있으면 시선 회전을 계속한다(조이스틱과 오른쪽 끌기는 따로 논다).
-      if (this.pointers.size===0) this.lookActive=false;
+      if (![...this.pointers.values()].some(p=>!p.joy)) this.lookActive=false;
     });
     window.addEventListener('blur',()=>{
       this.pointers.clear();
@@ -61,29 +61,6 @@ export class CampPlayer extends LocalPlayer {
       this.camera.lookAt(this.camDir);
     }
     return true;
-  }
-
-  bindJoystick(base,knob) {
-    super.bindJoystick(base,knob);
-    // 기본 플레이어의 포인터 소유·해제 처리를 유지하고 실제 손잡이 크기에 맞춰 이동량을 환산한다.
-    let cx,cy,radius;
-    const steer=e=>{
-      if (!this.joy.active || !base.hasPointerCapture(e.pointerId)) return;
-      const dx=e.clientX-cx, dy=e.clientY-cy;
-      const d=Math.hypot(dx,dy);
-      const amount=Math.max(0,Math.min(1,(d-4)/(radius-4)));
-      this.joy.x=amount*dx/(d||1);
-      this.joy.y=-amount*dy/(d||1);
-      knob.style.transform=`translate(${this.joy.x*radius}px,${-this.joy.y*radius}px)`;
-    };
-    base.addEventListener('pointerdown',e=>{
-      const r=base.getBoundingClientRect();
-      cx=r.left+r.width/2;
-      cy=r.top+r.height/2;
-      radius=Math.max(16,(r.width-knob.offsetWidth)/2);
-      steer(e);
-    });
-    base.addEventListener('pointermove',steer);
   }
 
   pickGround(x, y) {

@@ -154,18 +154,25 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
 #retry {pointer-events:auto;min-height:36px;padding:6px 14px;border-radius:999px;background:var(--ivory);color:var(--ink);border:0;font-size:.82rem;font-weight:700}
 
 /* ── 로블록스식 손 조작: 왼쪽 아래 조이스틱, 오른쪽 아래 점프·스프린트 ── */
+/* 기본은 로블록스식 동적 조이스틱: 손을 대기 전에는 완전히 숨겨 둔다(opacity 0).
+   왼쪽 아래 구역을 터치하면 그 자리에 나타나고(.show, .active) 손을 떼면 다시 사라진다.
+   설정에서 '항상 보이기'(.fixed)를 켜면 고정 조이스틱으로 늘 보이고 만질 수 있다. */
 #stick {
   position:absolute;left:max(var(--margin),env(safe-area-inset-left,0px));bottom:max(var(--margin),env(safe-area-inset-bottom,0px));
   z-index:5;width:var(--stick);aspect-ratio:1;touch-action:none;border:2px solid rgba(255,255,255,.5);border-radius:50%;
   background:rgba(18,20,24,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
   box-shadow:0 2px 10px rgba(0,0,0,.3),inset 0 0 0 4px rgba(255,255,255,.07);
+  opacity:0;pointer-events:none;transition:opacity .14s ease-out;will-change:opacity;
 }
+#stick.show {opacity:1}
+#stick.dynamic {pointer-events:none}
+#stick.fixed {opacity:1;pointer-events:auto}
 #stick i {
   position:absolute;inset:0;margin:auto;width:42%;height:42%;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 40% 30%,rgba(255,255,255,.98),rgba(214,236,228,.82));box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.92);
 }
 #stick svg {color:rgba(255,255,255,.85);stroke-width:2.5;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-#stick:active i {background:radial-gradient(circle at 40% 30%,#fff3c9,var(--gold))}
+#stick:active i,#stick.active i {background:radial-gradient(circle at 40% 30%,#fff3c9,var(--gold))}
 #jump {
   position:absolute;right:max(var(--margin),env(safe-area-inset-right,0px));bottom:max(var(--margin),env(safe-area-inset-bottom,0px));
   z-index:5;width:var(--jump);height:var(--jump);border-radius:50%;display:grid;place-items:center;padding:0;

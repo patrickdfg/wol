@@ -112,7 +112,7 @@ const ui = `<main>
       <header class="modal-head head-settings"><h2>${icon('settings')}조작 설정</h2><button id="close-settings" class="modal-x" type="button" aria-label="조작 설정 닫기">${icon('close')}</button></header>
       <div class="modal-body">
         <div id="instructions">
-          <p><b>이동</b>조이스틱을 밀거나 방향키·WASD로 걷고 Shift나 스프린트 버튼으로 달려요. Space나 점프 버튼으로 뛰어요.</p>
+          <p><b>이동</b>왼쪽 아래 화면을 누르면 그 자리에 조이스틱이 나타나요. 밀거나 방향키·WASD로 걷고 Shift나 스프린트 버튼으로 달려요. Space나 점프 버튼으로 뛰어요.</p>
           <p><b>시점</b>화면을 끌어 둘러보세요(컴퓨터는 마우스 오른쪽 버튼으로 끌어요). 두 손가락이나 휠, I·O 키로 확대·축소하고 0 키로 되돌려요.</p>
           <p><b>탐방</b>지도에서 목적지를 고르고 ‘길 따라 걷기’를 누르세요. 가까운 안내자나 팻말, 동물은 직접 눌러도 돼요.</p>
         </div>
@@ -120,6 +120,7 @@ const ui = `<main>
         <label><input id="flip-y" type="checkbox"> 상하 반전</label>
         <label><input id="reduce" type="checkbox"> 간단한 효과</label>
         <label><input id="tap-walk" type="checkbox"> 바닥 눌러서 걷기 (기본 꺼짐)</label>
+        <label><input id="joy-always" type="checkbox"> 조이스틱 항상 보이기</label>
         <button type="button" id="wide-view">${icon('expand')}탐방 화면 넓게 보기</button>
       </div>
     </div>
@@ -609,6 +610,19 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   player.tapToWalk=false;
   $('tap-walk').checked=false;
   $('tap-walk').onchange=e=>{player.tapToWalk=e.target.checked;};
+  // 로블록스식 동적 조이스틱: 기본은 손을 대기 전에는 숨겨 두고 왼쪽 아래 터치 지점에 띄운다.
+  // '조이스틱 항상 보이기'를 켜면 왼쪽 아래 고정 조이스틱이 늘 보인다. 선택은 이 브라우저에 기억한다.
+  const JOY_ALWAYS_KEY='ss-camp.joyAlways.v1';
+  const joyAlwaysInput=$('joy-always');
+  let joyAlways=false;
+  try { joyAlways=localStorage.getItem(JOY_ALWAYS_KEY)==='1'; } catch { /* 저장값을 못 읽어도 기본(숨김)으로 */ }
+  player.setJoystickAlways(joyAlways);
+  joyAlwaysInput.checked=joyAlways;
+  joyAlwaysInput.onchange=e=>{
+    joyAlways=e.target.checked;
+    player.setJoystickAlways(joyAlways);
+    try { localStorage.setItem(JOY_ALWAYS_KEY,joyAlways?'1':'0'); } catch { /* 저장 못 해도 이번 방문은 그대로 */ }
+  };
   // 점프 버튼: 누르는 즉시(pointerdown) 뛴다.
   const jumpButton=$('jump');
   jumpButton.addEventListener('pointerdown',e=>{e.preventDefault();player.jump();});
@@ -735,7 +749,8 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     }
     proximity.hidden=!show;
     if (show) {
-      proximityLabel.textContent=(playingShow?'⏹ ':'🎧 ')+target.place+' 안내 '+(playingShow?'멈추기':'듣기');
+      // 아이콘은 왼쪽 proximityEmoji 한 곳에만 둔다(예전에는 라벨 앞에도 이모지가 붙어 두 개로 보였다).
+      proximityLabel.textContent=target.place+' 안내 '+(playingShow?'멈추기':'듣기');
       proximityEmoji.textContent=playingShow?'⏹':'🎧';
       proximityBtn.classList.toggle('playing',playingShow);
       proximityBtn.dataset.place=target.placeId;

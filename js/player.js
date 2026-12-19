@@ -60,6 +60,12 @@ export class LocalPlayer {
     this.joy = { x: 0, y: 0, active: false };
     // 로블록스처럼 바닥을 눌러 자동으로 걷지 않는다(기본 꺼짐). 필요하면 조작 설정에서 켠다.
     this.tapToWalk = false;
+    // 조이스틱: 기본(false)은 손을 대기 전에는 완전히 숨긴 동적 조이스틱, 설정에서 켜면(true) 왼쪽 아래 고정 조이스틱
+    this.joystickAlways = false;
+    this.joyMode = null; // 지금 조이스틱을 잡고 있는 방식 'fixed' | 'dynamic' | null
+    this.joyPointerId = null;
+    this.joyOrigin = { x: 0, y: 0 }; // 조이스틱 벡터의 원점(화면 좌표)
+    this.joyRadius = 46;
 
     this.yaw = 0;
     this.pitch = 0.32;
@@ -189,11 +195,16 @@ export class LocalPlayer {
       const mouse = e.pointerType === 'mouse';
       if (mouse && e.button !== 0 && e.button !== 2) return;
       c.setPointerCapture(e.pointerId);
+      // 로블록스식 동적 조이스틱(기본): 숨겨 둔 조이스틱이 왼쪽 아래 이동 구역의 터치 지점에 나타난다.
+      // 왼손은 조이스틱, 오른손은 화면 끌기로 시점을 돌리는 멀티터치가 서로 방해하지 않고 함께 동작한다.
+      const joy = !mouse && !this.joystickAlways && this.enabled && !this.joy.active &&
+        this.startDynamicJoystick(e.pointerId, e.clientX, e.clientY);
       this.pointers.set(e.pointerId, {
         x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), drag: false,
-        cam: !mouse || e.button === 2, touch: e.pointerType === 'touch'
+        joy, cam: !joy && (!mouse || e.button === 2), touch: e.pointerType === 'touch'
       });
-      const touches = [...this.pointers.values()].filter(p => p.touch);
+      if (joy) return;
+      const touches = [...this.pointers.values()].filter(p => p.touch && !p.joy);
       if (touches.length === 2) {
         const [a, b] = touches;
         this.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -203,11 +214,17 @@ export class LocalPlayer {
     c.addEventListener('pointermove', (e) => {
       const p = this.pointers.get(e.pointerId);
       if (!p) return;
+      if (p.joy) {
+        p.x = e.clientX;
+        p.y = e.clientY;
+        if (this.joyMode === 'dynamic' && this.joyPointerId === e.pointerId) this.steerJoystick(e.clientX, e.clientY);
+        return;
+      }
       const dx = e.clientX - p.x;
       const dy = e.clientY - p.y;
       p.x = e.clientX;
       p.y = e.clientY;
-      const touches = [...this.pointers.values()].filter(q => q.touch);
+      const touches = [...this.pointers.values()].filter(q => q.touch && !q.joy);
       if (touches.length === 2) {
         const [a, b] = touches;
         const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -236,7 +253,12 @@ export class LocalPlayer {
       if (!p) return;
       this.pointers.delete(e.pointerId);
       if (this.pointers.size < 2) this.pinchDist = 0;
-      if (this.pointers.size === 0) this.lookActive = false;
+      if (![...this.pointers.values()].some(q => !q.joy)) this.lookActive = false;
+      if (p.joy) {
+        // 동적 조이스틱은 손을 떼면 바로 사라진다. 누르자마자 떼는 터치는 걷기·상호작용으로 세지 않는다.
+        if (this.joyMode === 'dynamic' && this.joyPointerId === e.pointerId) this.releaseJoystick();
+        return;
+      }
       if (!p.drag && performance.now() - p.t < 450 && e.type === 'pointerup' && e.button === 0) {
         // 바닥을 눌러 자동으로 걷기는 기본 꺼짐(Roblox 방식). 켜 둔 경우에만 눌린 자리로 걸어간다.
         // 캐릭터·동물·작품 팻말 누르기(interactAt)는 pickGround 안에서 그대로 동작한다.
@@ -251,6 +273,14 @@ export class LocalPlayer {
     };
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
+    // 잡고 있던 손가락이 갑자기 풀렸을 때(창 전환 등)에도 동적 조이스틱을 놓은 것으로 친다.
+    c.addEventListener('lostpointercapture', (e) => {
+      const p = this.pointers.get(e.pointerId);
+      if (!p || !p.joy) return;
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.pinchDist = 0;
+      if (this.joyMode === 'dynamic' && this.joyPointerId === e.pointerId) this.releaseJoystick();
+    });
     c.addEventListener(
       'wheel',
       (e) => {
@@ -495,61 +525,141 @@ export class LocalPlayer {
     }
   }
 
-  bindJoystick(base, knob) {
-    let id = null;
-    let cx = 0;
-    let cy = 0;
-    const R = 46;
-    const move = (e) => {
-      let dx = e.clientX - cx;
-      let dy = e.clientY - cy;
-      const d = Math.hypot(dx, dy);
-      if (d > R) {
-        dx = (dx / d) * R;
-        dy = (dy / d) * R;
-      }
-      knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      this.joy.x = dx / R;
-      this.joy.y = -dy / R;
-    };
-    base.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      id = e.pointerId;
-      base.setPointerCapture(id);
-      const r = base.getBoundingClientRect();
-      cx = r.left + r.width / 2;
-      cy = r.top + r.height / 2;
-      this.joy.active = true;
-      this.moveTarget = null;
-      move(e);
-    });
-    base.addEventListener('pointermove', (e) => {
-      if (e.pointerId === id) move(e);
-    });
-    const release = () => {
-      const was = id;
-      id = null;
-      this.joy.active = false;
-      this.joy.x = this.joy.y = 0;
-      knob.style.transform = '';
-      if (was !== null && typeof base.hasPointerCapture === 'function' && base.hasPointerCapture(was)) {
+  // ───────────────────────── 조이스틱 (고정·동적) ─────────────────────────
+  /** 손가락 위치를 조이스틱 벡터와 손잡이 위치로 옮긴다(처음 닿은 점에서 이동한 거리, 이동 반경 기준) */
+  steerJoystick(clientX, clientY) {
+    const o = this.joyOrigin;
+    const r = this.joyRadius;
+    const dx = clientX - o.x;
+    const dy = clientY - o.y;
+    const d = Math.hypot(dx, dy);
+    const amount = Math.max(0, Math.min(1, (d - 4) / Math.max(1, r - 4)));
+    this.joy.x = amount * dx / (d || 1);
+    this.joy.y = -amount * dy / (d || 1);
+    if (this.joyKnob) this.joyKnob.style.transform = `translate(${this.joy.x * r}px, ${-this.joy.y * r}px)`;
+  }
+
+  /** 동적 조이스틱 구역: 화면 왼쪽 42% × 아래 55% — 왼손 엄지가 편하게 닿는 자리 */
+  inDynamicJoyZone(clientX, clientY) {
+    const r = this.canvas.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && clientX - r.left <= r.width * 0.42 && clientY - r.top >= r.height * 0.45;
+  }
+
+  /** 동적 조이스틱: 터치 지점에 조이스틱을 띄운다(화면 밖으로 나가지 않게 가운데를 안쪽으로 가둔다) */
+  startDynamicJoystick(pointerId, clientX, clientY) {
+    const base = this.joyBase;
+    if (!base || !this.inDynamicJoyZone(clientX, clientY)) return false;
+    const br = base.getBoundingClientRect();
+    const size = br.width || 92, bh = br.height || size;
+    const half = Math.max(size, bh) / 2, pad = 6;
+    const host = base.offsetParent?.getBoundingClientRect();
+    const left = host ? host.left : 0, top = host ? host.top : 0;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const cx = vw < half * 2 + pad * 2 ? vw / 2 : Math.min(vw - half - pad, Math.max(left + half + pad, clientX));
+    const cy = vh < half * 2 + pad * 2 ? vh / 2 : Math.min(vh - half - pad, Math.max(top + half + pad, clientY));
+    // 벡터의 원점은 손가락이 처음 닿은 자리: 가장자리에서 조이스틱이 화면 안으로 밀려도 누르는 순간 캐릭터가 튀지 않는다.
+    this.joyOrigin.x = clientX;
+    this.joyOrigin.y = clientY;
+    this.joyRadius = Math.max(16, (size - (this.joyKnob?.offsetWidth || size * 0.42)) / 2);
+    this.joyMode = 'dynamic';
+    this.joyPointerId = pointerId;
+    this.joy.active = true;
+    this.joy.x = this.joy.y = 0;
+    this.moveTarget = null;
+    if (this.joyKnob) this.joyKnob.style.transform = '';
+    base.style.left = (cx - left - size / 2) + 'px';
+    base.style.top = (cy - top - bh / 2) + 'px';
+    base.style.bottom = 'auto';
+    base.style.right = 'auto';
+    base.classList.add('show', 'active', 'dynamic');
+    base.setAttribute('aria-hidden', 'false');
+    return true;
+  }
+
+  /** 잡고 있던 조이스틱을 놓는다: 동적 조이스틱은 사라지고(고정이면 제자리), 손잡이는 가운데로 돌아온다 */
+  releaseJoystick() {
+    const base = this.joyBase, id = this.joyPointerId, mode = this.joyMode;
+    this.joyMode = null;
+    this.joyPointerId = null;
+    this.joy.active = false;
+    this.joy.x = this.joy.y = 0;
+    this.releaseFixedJoy?.();
+    if (!base) return;
+    if (this.joyKnob) this.joyKnob.style.transform = '';
+    if (mode === 'dynamic') {
+      base.classList.remove('show', 'active', 'dynamic');
+      base.style.left = base.style.top = base.style.bottom = base.style.right = '';
+      if (!this.joystickAlways) base.setAttribute('aria-hidden', 'true');
+    } else if (mode === 'fixed') {
+      base.classList.remove('active');
+      if (id !== null && typeof base.hasPointerCapture === 'function' && base.hasPointerCapture(id)) {
         try {
-          base.releasePointerCapture(was);
+          base.releasePointerCapture(id);
         } catch {
           /* 이미 풀림 */
         }
       }
+    }
+  }
+
+  /** 조이스틱 항상 보이기: false(기본)면 손을 대기 전에는 완전히 숨긴 동적 조이스틱, true면 왼쪽 아래 고정 조이스틱 */
+  setJoystickAlways(on) {
+    on = !!on;
+    if (this.joystickAlways === on) return;
+    this.joystickAlways = on;
+    this.releaseJoystick();
+    const base = this.joyBase;
+    if (!base) return;
+    base.classList.toggle('fixed', on);
+    base.classList.remove('show', 'active', 'dynamic');
+    base.style.left = base.style.top = base.style.bottom = base.style.right = '';
+    if (on) base.classList.add('show');
+    base.setAttribute('aria-hidden', on ? 'false' : 'true');
+  }
+
+  bindJoystick(base, knob) {
+    this.joyBase = base;
+    this.joyKnob = knob;
+    base.classList.toggle('fixed', this.joystickAlways);
+    base.classList.toggle('show', this.joystickAlways);
+    base.setAttribute('aria-hidden', this.joystickAlways ? 'false' : 'true');
+    let fixedId = null;
+    const measure = () => {
+      const r = base.getBoundingClientRect();
+      return { r, radius: Math.max(16, (r.width - (knob.offsetWidth || r.width * 0.42)) / 2) };
     };
+    base.addEventListener('pointerdown', (e) => {
+      // 고정 조이스틱은 '항상 보이기'를 켰을 때만 잡힌다. 숨김(동적)일 때는 화면 터치를 가로채지 않는다.
+      if (!this.joystickAlways) return;
+      e.preventDefault();
+      const { r, radius } = measure();
+      fixedId = e.pointerId;
+      try { base.setPointerCapture(fixedId); } catch { /* 캡처를 지원하지 않는 환경 */ }
+      this.joyMode = 'fixed';
+      this.joyPointerId = fixedId;
+      this.joyOrigin.x = r.left + r.width / 2;
+      this.joyOrigin.y = r.top + r.height / 2;
+      this.joyRadius = radius;
+      this.joy.active = true;
+      this.joy.x = this.joy.y = 0;
+      this.moveTarget = null;
+      base.classList.add('show', 'active');
+      this.steerJoystick(e.clientX, e.clientY);
+    });
+    base.addEventListener('pointermove', (e) => {
+      if (fixedId === null || e.pointerId !== fixedId || this.joyMode !== 'fixed') return;
+      this.steerJoystick(e.clientX, e.clientY);
+    });
     const up = (e) => {
-      if (e.pointerId !== id) return;
-      release();
+      if (fixedId === null || e.pointerId !== fixedId) return;
+      fixedId = null;
+      if (this.joyMode === 'fixed') this.releaseJoystick();
     };
     base.addEventListener('pointerup', up);
     base.addEventListener('pointercancel', up);
     // 잡고 있는 동안 조이스틱이 숨겨지거나(작품 상세 창 등) 브라우저가 잡기를 풀면 놓은 것으로 친다 — 손을 뗀 뒤에도 계속 걷지 않게
     base.addEventListener('lostpointercapture', up);
-    /** 조이스틱을 놓은 것으로 친다 (조이스틱을 숨기는 쪽이 부른다) */
-    this.releaseJoystick = release;
+    this.releaseFixedJoy = () => { fixedId = null; };
   }
 
   /** 화면 좌표 → 땅 위의 점 (높이 함수를 따라 광선을 진행) */
