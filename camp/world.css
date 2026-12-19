@@ -251,6 +251,8 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
 .camp-dock {position:absolute;inset:0;z-index:4;pointer-events:none}
 .mission-card,.chat-card {position:absolute;pointer-events:auto;width:min(292px,29vw);display:flex;flex-direction:column;overflow:hidden}
 .mission-card {left:var(--margin);top:calc(var(--margin) + 196px);max-height:calc(100dvh - var(--margin) - 196px - 150px)}
+/* 기존 퀘스트 기록판을 숨긴 동안에는 왼쪽 위 기록판이 짧아 그만큼 위로 올려 결과 목록이 한눈에 보이게 한다. */
+body.hide-legacy-quests .mission-card {top:calc(var(--margin) + 128px);max-height:calc(100dvh - var(--margin) - 128px - 150px)}
 .chat-card {right:var(--margin);bottom:var(--margin);max-height:min(46dvh,370px)}
 .mission-card .dock-body,.chat-card .dock-body {flex:1;min-height:0;max-height:none;overflow-y:auto}
 body:has(#camp-dock) main>section {width:min(560px,calc(100vw - 2 * (min(292px,29vw) + var(--margin))))}
@@ -260,18 +262,18 @@ body:has(#camp-dock) main>section {width:min(560px,calc(100vw - 2 * (min(292px,2
 }
 .dock-card>header {display:flex;align-items:center;gap:8px;justify-content:space-between}
 .dock-card h2 {margin:0;font-size:.98rem;letter-spacing:-.02em;flex:1}
-.dock-card h3 {margin:10px 0 4px;font-size:.8rem;color:var(--jade);font-weight:650}
+.dock-card h3 {margin:7px 0 3px;font-size:.76rem;color:var(--jade);font-weight:650}
 .dock-card button {min-height:32px;padding:4px 11px;font-size:.8rem}
 .dock-body {margin-top:8px;max-height:min(40dvh,420px);overflow-y:auto;overscroll-behavior:contain}
-.mission-tabs {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
-.mission-tab {display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.15;padding:5px 9px;background:#ffffff12;border:1px solid #e1fff03a}
-.mission-tab small {color:var(--jade);font-weight:600;font-size:.68rem}
+.mission-tabs {display:flex;flex-wrap:nowrap;gap:4px;margin-bottom:7px}
+.mission-tab {display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;text-align:center;gap:1px;line-height:1.15;padding:4px 3px;background:#ffffff12;border:1px solid #e1fff03a}
+.mission-tab small {color:var(--jade);font-weight:700;font-size:.66rem}
 .mission-tab.active {background:#ffcd6822;border-color:var(--gold);color:#fff}
-.mission-tab span {font-size:.78rem}
+.mission-tab span {font-size:.64rem;line-height:1.12;white-space:normal;word-break:keep-all}
 .mission-name {display:block;font-size:.95rem;color:var(--ivory)}
-.mission-desc {margin:4px 0 2px;font-size:.8rem;color:#e4f5ee;line-height:1.4}
-.mission-rule {margin:0 0 8px;font-size:.74rem;color:var(--gold);font-weight:600}
-.mission-status-row {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
+.mission-desc {margin:3px 0 2px;font-size:.75rem;color:#e4f5ee;line-height:1.35}
+.mission-rule {margin:0 0 6px;font-size:.7rem;color:var(--gold);font-weight:600}
+.mission-status-row {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0}
 .mission-status {font-size:.8rem;font-weight:650;line-height:1.35}
 .mission-status.ready {color:var(--gold)}
 .mission-status.error {color:#ffb9ab}
@@ -280,8 +282,8 @@ body:has(#camp-dock) main>section {width:min(560px,calc(100vw - 2 * (min(292px,2
 .mission-now {display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.78rem;color:#e4f5ee}
 .mission-now .racer strong {color:var(--ivory)}
 .mission-now .racer.mine strong {color:var(--gold)}
-.mission-finishers,.mission-top,.mission-scores {list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:.79rem}
-.mission-finishers li,.mission-top li,.mission-scores li {display:flex;justify-content:space-between;gap:8px;background:#ffffff0f;border-radius:9px;padding:4px 8px}
+.mission-finishers,.mission-top,.mission-scores {list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:.76rem}
+.mission-finishers li,.mission-top li,.mission-scores li {display:flex;justify-content:space-between;gap:8px;background:#ffffff0f;border-radius:9px;padding:2px 8px}
 .mission-finishers li strong,.mission-top li strong,.mission-scores li strong {font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mission-finishers li span,.mission-top li span,.mission-scores li span {color:var(--jade);white-space:nowrap}
 .mission-finishers li.mine {background:#ffcd6826;border:1px solid #ffcd6855}
