@@ -246,10 +246,12 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
 .flat #stage>aside #legend {top:calc(var(--margin) + 48px);padding:0 4px;gap:6px}
 
 /* ── 멀티플레이 방: 미션 패널 · 함께 대화 · 완주 알림 ── */
+/* 왼쪽 위 기록판 아래·조이스틱 위 빈 자리에 세로로 둔다. 미니맵(오른쪽 위)과 아래 조작 막대를 가리지 않는다. */
 .camp-dock {
-  position:absolute;right:var(--margin);bottom:var(--margin);z-index:4;
-  display:flex;flex-direction:column;gap:8px;width:min(300px,34vw);max-height:calc(100dvh - 2 * var(--margin) - 20px);
-  pointer-events:none;
+  position:absolute;left:var(--margin);top:calc(var(--margin) + 196px);z-index:4;
+  display:flex;flex-direction:column;gap:8px;width:min(292px,29vw);
+  max-height:calc(100dvh - var(--margin) - 196px - 150px);overflow-y:auto;overscroll-behavior:contain;
+  pointer-events:auto;
 }
 .dock-card {
   pointer-events:auto;background:var(--glass);border:var(--edge);border-radius:18px;box-shadow:var(--shadow);
@@ -259,7 +261,7 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
 .dock-card h2 {margin:0;font-size:.98rem;letter-spacing:-.02em;flex:1}
 .dock-card h3 {margin:10px 0 4px;font-size:.8rem;color:var(--jade);font-weight:650}
 .dock-card button {min-height:32px;padding:4px 11px;font-size:.8rem}
-.dock-body {margin-top:8px;max-height:min(56dvh,520px);overflow:auto;overscroll-behavior:contain}
+.dock-body {margin-top:8px;max-height:min(40dvh,420px);overflow:auto;overscroll-behavior:contain}
 .mission-tabs {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
 .mission-tab {display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.15;padding:5px 9px;background:#ffffff12;border:1px solid #e1fff03a}
 .mission-tab small {color:var(--jade);font-weight:600;font-size:.68rem}
@@ -299,13 +301,8 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
   font-weight:750;font-size:.98rem;box-shadow:var(--shadow);opacity:0;transition:opacity .25s,transform .25s;max-width:min(86vw,520px);text-align:center;
 }
 .net-toast.show {opacity:1;transform:translate(-50%,0)}
-@media (min-width:701px) {
-  /* 오른쪽 아래 패널이 아래 조작 막대(목적지·길 따라 걷기)를 가리지 않도록 그만큼 왼쪽으로 비켜 둔다. */
-  body:has(#camp-dock) main>section,
-  body:has(#camp-dock) .messages {transform:translateX(calc(-0.5 * min(300px,34vw)))}
-}
 @media (max-width:700px) {
-  .camp-dock {width:min(236px,58vw);bottom:calc(var(--margin) + 4px)}
+  .camp-dock {left:auto;right:var(--margin);top:auto;bottom:calc(var(--margin) + 4px);width:min(236px,58vw);max-height:46dvh}
   .dock-body {max-height:38dvh}
   .net-toast {top:auto;bottom:calc(var(--margin) + 120px);font-size:.86rem}
 }
