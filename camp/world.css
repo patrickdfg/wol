@@ -299,6 +299,11 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
   font-weight:750;font-size:.98rem;box-shadow:var(--shadow);opacity:0;transition:opacity .25s,transform .25s;max-width:min(86vw,520px);text-align:center;
 }
 .net-toast.show {opacity:1;transform:translate(-50%,0)}
+@media (min-width:701px) {
+  /* 오른쪽 아래 패널이 아래 조작 막대(목적지·길 따라 걷기)를 가리지 않도록 그만큼 왼쪽으로 비켜 둔다. */
+  body:has(#camp-dock) main>section,
+  body:has(#camp-dock) .messages {transform:translateX(calc(-0.5 * min(300px,34vw)))}
+}
 @media (max-width:700px) {
   .camp-dock {width:min(236px,58vw);bottom:calc(var(--margin) + 4px)}
   .dock-body {max-height:38dvh}

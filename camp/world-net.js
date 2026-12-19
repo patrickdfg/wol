@@ -56,6 +56,9 @@ export function createCampRoom({ token, name, hooks = {} }) {
   const missionTop = node('ol', 'mission-top');
   const scoreTitle = node('h3', null, '점수판');
   const missionScores = node('ol', 'mission-scores');
+  missionTabs.id = 'mission-tabs'; missionName.id = 'mission-name'; missionDesc.id = 'mission-desc'; missionRule.id = 'mission-rule';
+  missionStatus.id = 'mission-status'; missionNow.id = 'mission-now';
+  missionFinishers.id = 'mission-finishers'; missionTop.id = 'mission-top'; missionScores.id = 'mission-scores';
   missionBody.append(missionTabs, missionName, missionDesc, missionRule, missionStatusRow, missionNow,
     node('h3', null, '이번 판 도착 순서'), missionFinishers, topTitle, missionTop, scoreTitle, missionScores);
   missionCard.append(missionHead, missionBody);
@@ -386,6 +389,7 @@ export function createCampRoom({ token, name, hooks = {} }) {
   }, 200);
 
   if (window.innerWidth >= 900) setChatOpen(true);
+  else { missionBody.hidden = true; missionToggle.textContent = '펼치기'; missionToggle.setAttribute('aria-expanded', 'false'); }
   connect();
   renderMission(true);
 
