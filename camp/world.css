@@ -51,6 +51,34 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
 .hud-online .icon {width:13px;height:13px;stroke-width:2}
 .hud-online b {color:#fff;font-weight:700}
 
+/* ── 게임 HUD: 오른쪽 위 작은 점수 칩 + 누르면 펼쳐지는 진행 카드 ── */
+.game-chip {
+  position:absolute;top:calc(env(safe-area-inset-top,0px) + var(--hud-pad));right:max(var(--hud-pad),env(safe-area-inset-right,0px));z-index:10;
+  display:flex;align-items:center;gap:3px;height:30px;min-height:0;padding:0 10px;border-radius:999px;
+  background:rgba(18,20,24,.5);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:750;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,.32);pointer-events:auto;white-space:nowrap;
+}
+.game-chip .game-chip-icon {font-size:13px;line-height:1}
+.game-chip b {color:var(--gold);font-weight:800}
+.game-chip.bump {animation:chipBump .4s ease-out}
+@keyframes chipBump {0%{transform:scale(1)}35%{transform:scale(1.22)}100%{transform:scale(1)}}
+.game-progress {
+  position:absolute;top:calc(env(safe-area-inset-top,0px) + var(--hud-pad) + 34px);right:max(var(--hud-pad),env(safe-area-inset-right,0px));z-index:10;
+  display:flex;flex-direction:column;gap:2px;padding:7px 11px;border-radius:12px;
+  background:rgba(18,20,24,.72);border:1px solid rgba(255,255,255,.16);color:#fff;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 4px 16px rgba(0,0,0,.4);
+  font-size:12px;font-weight:650;pointer-events:auto;white-space:nowrap;
+}
+.game-progress .game-stat {display:flex;align-items:center;gap:6px}
+.game-progress .game-stat i {font-style:normal;font-size:12px;line-height:1}
+.game-progress .game-stat b {margin-left:auto;padding-left:10px;color:var(--gold);font-weight:800}
+@media (max-width:700px) {
+  .game-chip {height:28px;padding:0 9px;font-size:11.5px}
+  .game-progress {top:calc(env(safe-area-inset-top,0px) + var(--hud-pad) + 32px)}
+  .messages {top:calc(var(--hud-top) + 30px)}
+  .net-toast {top:calc(var(--hud-top) + 66px)}
+}
+
 /* ── 모달 뒤 어둡게 덮는 막 ── */
 .panel-backdrop {position:absolute;inset:0;z-index:6;background:rgba(4,16,15,.46);pointer-events:auto;-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px)}
 
@@ -206,6 +234,12 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
   border-radius:10px;border:1.5px solid #b9cfbf;background:#f2f6ee;color:var(--ink);font-size:.82rem;font-weight:700}
 .decorate-item.selected {border-color:#c9972f;background:#fff3cf;box-shadow:0 0 0 2px #e8c87266}
 .decorate-item-icon {font-size:1rem;line-height:1}
+.decorate-item-text {display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;line-height:1.15;text-align:left}
+.decorate-item-name {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.decorate-item-lock {font-size:.66rem;font-weight:650;color:#8b6a1e;white-space:nowrap}
+.decorate-item.locked {background:#ffffff12;border-color:#ffffff26;border-style:dashed;color:#cfe3dc;opacity:.92}
+.decorate-item.locked .decorate-item-icon {filter:grayscale(.5);opacity:.7}
+.decorate-item.locked .decorate-item-lock {color:#ffd98a}
 .decorate-note {display:block;margin-top:8px;font-size:.68rem;color:#cfe3dc;line-height:1.4;font-weight:500}
 
 /* ── 조작 설정 모달 ── */
@@ -218,7 +252,7 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
 #wide-view {display:none;align-items:center;justify-content:center;gap:5px;width:100%;min-height:40px;margin-top:8px;border:0;border-radius:10px;background:var(--gold);color:var(--ink);font-size:.86rem;font-weight:800}
 @media (max-width:700px), (max-height:500px) {
   body:not(.flat) #wide-view {display:flex}
-  body.wide .hud-pills,body.wide .camp-dock,body.wide .hud-panel,body.wide .panel-backdrop,body.wide .net-toast,body.wide .messages,body.wide #sprint,body.wide .proximity {display:none!important}
+  body.wide .hud-pills,body.wide .camp-dock,body.wide .hud-panel,body.wide .panel-backdrop,body.wide .net-toast,body.wide .messages,body.wide #sprint,body.wide .proximity,body.wide .game-chip,body.wide .game-progress {display:none!important}
 }
 
 /* ── 미션 모달 · 함께 대화(작은 창) · 완주 알림 ── */
@@ -287,6 +321,8 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
   font-weight:750;font-size:.84rem;box-shadow:var(--shadow);opacity:0;transition:opacity .25s,transform .25s;max-width:min(88vw,520px);text-align:center;
 }
 .net-toast.show {opacity:1;transform:translate(-50%,0)}
+.net-toast.score {border-color:#ffcd68;background:#123f3af2}
+.net-toast.unlock {background:linear-gradient(180deg,#fff0b8,#f5b83d);color:#3a2a05;border-color:#fff6d0;font-size:.93rem;box-shadow:0 6px 22px rgba(0,0,0,.45)}
 
 /* ── 돌 안내 근접 프롬프트(로블록스 ProximityPrompt): 아래 가운데, 조이스틱·점프 사이 ── */
 .proximity {
@@ -331,10 +367,31 @@ button:disabled {background:#ffffff0a;color:#c9dcd6;border-color:#fff3;cursor:de
 .guide-text p:last-child {margin-bottom:0}
 .guide-text strong {color:var(--gold);font-weight:750}
 .guide-text .guide-q {padding:8px 10px;border-left:3px solid var(--gold);background:#ffffff0f;border-radius:8px;color:#fff;font-weight:650}
+/* 돌 안내 카드 아래쪽 붙박이 바위 퀴즈 + 도장 */
+.guide-quiz {flex:none;border-top:1.5px solid #ffffff26;background:#092b28;padding:8px 12px 10px;max-height:min(48dvh,320px);overflow:auto;overscroll-behavior:contain}
+.guide-quiz-open {width:100%;min-height:40px;padding:6px 12px;border-radius:10px;border:0;background:linear-gradient(180deg,#ffe08f,#f1b446);color:#3a2a05;font-size:.9rem;font-weight:800;box-shadow:0 2px 0 #a9781a}
+.guide-stamp-done {display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 12px;border-radius:10px;background:linear-gradient(180deg,#ffe9a8,#f5b83d);color:#3a2a05;border:1.5px solid #fff6d0;box-shadow:0 2px 0 #a9781a;font-weight:800;font-size:.94rem}
+.guide-stamp-done span:first-child {font-size:1.15rem;line-height:1}
+.guide-stamp-done b {color:#7a3d00}
+.guide-quiz-head {margin:0 0 6px;font-size:.78rem;font-weight:750;color:var(--gold)}
+.guide-quiz-q {border:0;margin:0 0 7px;padding:0;min-width:0}
+.guide-quiz-q legend {padding:0;margin-bottom:4px;font-size:.8rem;font-weight:700;color:#eef9f4;line-height:1.4}
+.guide-quiz-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.quiz-choice {display:block;width:100%;text-align:left;min-height:36px;padding:5px 10px;border-radius:9px;border:1.5px solid #ffffff26;background:#ffffff0f;color:#e9f7f2;font-size:.8rem;font-weight:650;line-height:1.3}
+.quiz-choice.selected {border-color:var(--gold);background:#ffcd6833;color:#fff;box-shadow:0 0 0 2px #ffcd6844}
+.guide-quiz-actions {display:flex;gap:6px;margin-top:2px}
+.guide-quiz-submit {flex:1;min-height:40px;border:0;border-radius:10px;background:linear-gradient(180deg,#ffe08f,#f1b446);color:#3a2a05;font-weight:800;font-size:.9rem;box-shadow:0 2px 0 #a9781a}
+.guide-quiz-submit:disabled {background:#ffffff14;color:#c9dcd6;border:1px solid #fff3;box-shadow:none;font-weight:650}
+.guide-quiz-cancel {flex:none;min-height:40px;padding:5px 13px;border-radius:10px;border:1px solid #e1fff04a;background:#ffffff14;color:var(--ivory);font-size:.82rem;font-weight:700}
+.guide-quiz-msg {margin:6px 0 0;padding:6px 10px;border-radius:9px;background:#f2554d26;border:1px solid #f2554d88;color:#ffd9d0;font-size:.78rem;font-weight:650;line-height:1.4}
+.guide-quiz-msg.ok {background:#6ff0c426;border-color:#6ff0c488;color:#d9fff2}
 @media (max-height:500px) {
   .guide-body {gap:6px}
   .guide-play {min-height:36px;padding:5px 14px;font-size:.86rem}
   .guide-text {font-size:.8rem;line-height:1.55}
+  .guide-quiz {max-height:min(52dvh,240px);padding:6px 10px 8px}
+  .guide-quiz-open,.guide-quiz-submit,.guide-stamp-done {min-height:36px}
+  .quiz-choice {min-height:32px;padding:4px 8px}
 }
 
 @media (hover:hover) {

@@ -11,6 +11,7 @@ import { Sky } from '../js/scene/sky.js';
 import { createActors } from './world-actors.js';
 import { createWorkSigns } from './world-work-signs.js';
 import { createMissionMarkers } from './world-markers.js';
+import { createWorldGame } from './world-game.js';
 
 // 입구 안내소와 길가 건물은 창틀 등과 한 묶음으로 그린다. 큰 벽과 지붕만
 // 원래 위치 그대로 카메라 격자에 넣는다. 화면에는 별도 메시를 추가하지 않는다.
@@ -118,6 +119,7 @@ export async function buildCampScene(canvas, camera, player, initial, running, s
     const distant=forest.meshes.filter(mesh=>mesh.name==='먼 능선의 나무 무리');
     const actors=createActors(scene,initial);
     const markers=createMissionMarkers(scene);
+    const game=createWorldGame(scene);
     const signs=createWorkSigns(scene,initial.places,surfaceAt);
     const baseFov=camera.fov;
     let width=0,height=0,lastTrail=-Infinity,simple,lastX,lastZ,elapsed=0;
@@ -125,6 +127,7 @@ export async function buildCampScene(canvas, camera, player, initial, running, s
     return {
       refresh: actors.refresh, play:actors.play, say:actors.say,
       setMissions: markers.setMissions, setActiveMission: markers.setActive,
+      game,
       setSigns:signs.set,
       pick(ndc) { return signs.pick(camera,ndc) ?? actors.pickActor(camera,ndc); },
       draw(dt,state,serverNow,reduced) {
@@ -148,6 +151,7 @@ export async function buildCampScene(canvas, camera, player, initial, running, s
         elapsed=0;
         const t=performance.now()/1000;
         markers.update(t);
+        game.update(t,dt);
         if (t-lastTrail>0.7) {
           trails.update(player.x,player.z);
           if (simple) details(camera.position,true);
@@ -175,7 +179,7 @@ export async function buildCampScene(canvas, camera, player, initial, running, s
         signs.update(camera,player,w,h);
         renderer.render(scene,camera);
       },
-      dispose(){signs.clear();markers.dispose();renderer.dispose();renderer.forceContextLoss();},
+      dispose(){signs.clear();markers.dispose();game.dispose();renderer.dispose();renderer.forceContextLoss();},
     };
   } finally {
     if (!delivered) {renderer.dispose();renderer.forceContextLoss();}

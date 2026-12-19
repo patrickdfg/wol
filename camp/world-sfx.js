@@ -52,3 +52,68 @@ export function playFinishFanfare() {
     tone(ac, f, 0.40, 0.85, 'sine', 0.05);
   });
 }
+
+/** 길 위 별: 짧고 밝은 '딩!' (B5 → E6) */
+export function playStarChime() {
+  const ac = audio();
+  if (!ac) return;
+  tone(ac, 987.77, 0.00, 0.10, 'triangle', 0.15); // B5
+  tone(ac, 1318.51, 0.07, 0.30, 'triangle', 0.17); // E6
+  tone(ac, 2637.02, 0.07, 0.15, 'sine', 0.05); // E7 반짝
+}
+
+/** 황금 별: 반짝 올라가는 아르페지오 (C6 E6 G6 C7) + 잔향 */
+export function playGoldenChime() {
+  const ac = audio();
+  if (!ac) return;
+  const notes = [1046.50, 1318.51, 1567.98, 2093.00]; // C6 E6 G6 C7
+  notes.forEach((f, i) => {
+    tone(ac, f, i * 0.075, 0.22, 'triangle', 0.15);
+    tone(ac, f * 2, i * 0.075, 0.12, 'sine', 0.04);
+  });
+  notes.forEach(f => tone(ac, f, 0.34, 0.55, 'triangle', 0.09));
+  tone(ac, 523.25, 0.34, 0.55, 'sine', 0.06); // C5
+}
+
+/** 도장 쾅: 낮게 쿵 하고 밝게 확인 */
+export function playStampChime() {
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const thump = ac.createOscillator(), gain = ac.createGain();
+  thump.type = 'sine';
+  thump.frequency.setValueAtTime(190, t);
+  thump.frequency.exponentialRampToValueAtTime(70, t + 0.12);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.22, t + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  thump.connect(gain).connect(ac.destination);
+  thump.start(t);
+  thump.stop(t + 0.2);
+  tone(ac, 783.99, 0.10, 0.22, 'triangle', 0.12); // G5
+  tone(ac, 1046.50, 0.18, 0.36, 'triangle', 0.14); // C6
+  tone(ac, 1567.98, 0.26, 0.40, 'sine', 0.05); // G6
+}
+
+/** 새 장식 해금: 환호 팡파레 (솔-도-미-솔-도 + 반짝이는 화음) */
+export function playUnlockFanfare() {
+  const ac = audio();
+  if (!ac) return;
+  const notes = [783.99, 1046.50, 1318.51, 1567.98, 2093.00]; // G5 C6 E6 G6 C7
+  notes.forEach((f, i) => {
+    tone(ac, f, i * 0.08, 0.26, 'triangle', 0.16);
+    tone(ac, f / 2, i * 0.08, 0.26, 'sine', 0.05);
+  });
+  [1046.50, 1318.51, 1567.98, 2093.00].forEach(f => {
+    tone(ac, f, 0.46, 0.9, 'triangle', 0.1);
+    tone(ac, f * 2, 0.46, 0.5, 'sine', 0.035);
+  });
+}
+
+/** 아쉬움: 짧게 내려가는 두 음 */
+export function playMissBlip() {
+  const ac = audio();
+  if (!ac) return;
+  tone(ac, 392.00, 0.00, 0.12, 'sine', 0.10); // G4
+  tone(ac, 311.13, 0.11, 0.22, 'sine', 0.10); // Eb4
+}

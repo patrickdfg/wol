@@ -8,7 +8,8 @@ import { playCaptureChime } from './world-chime.js';
 import { animalPosition } from '../js/scene/camp-orbit.js';
 import { createCampRoom } from './world-net.js';
 import { HIDE_LEGACY_QUESTS } from './config.js';
-import { CAMP_LOOKS, CAMP_ITEMS, lookById, sanitizeItems } from './camp-looks.js';
+import { CAMP_LOOKS, CAMP_ITEMS, ITEM_UNLOCK_SCORES, lookById, sanitizeItems, itemById } from './camp-looks.js';
+import { unlockSfx, playStarChime, playGoldenChime, playStampChime, playUnlockFanfare, playMissBlip } from './world-sfx.js';
 import { updateCampLook } from './entry.js';
 import { STONE_GUIDES, stoneGuideAt, stoneGuideByPlace } from './stone-guides.js';
 import { toggleGuideAudio, onGuideAudioChange } from './guide-audio.js';
@@ -46,6 +47,12 @@ const ui = `<main>
     <button type="button" class="hud-pill" id="tab-fullscreen" aria-label="전체 화면" title="전체 화면" aria-pressed="false">${icon('expand')}</button>
     <span class="hud-online" id="online-badge" title="지금 접속한 사람" aria-label="지금 접속한 사람">${icon('people')}<b id="online">—</b></span>
   </header>
+  <button type="button" id="game-chip" class="game-chip" aria-label="내 점수와 진행" aria-expanded="false" aria-controls="game-progress" title="점수와 진행" hidden><span class="game-chip-icon" aria-hidden="true">⭐</span><b id="game-chip-score">0</b><span>점</span></button>
+  <div id="game-progress" class="game-progress" hidden>
+    <span class="game-stat"><i aria-hidden="true">⭐</i>별 <b id="gp-stars">0/15</b></span>
+    <span class="game-stat"><i aria-hidden="true">🌟</i>황금 별 <b id="gp-golds">0/5</b></span>
+    <span class="game-stat"><i aria-hidden="true">💮</i>바위 도장 <b id="gp-stamps">0/2</b></span>
+  </div>
   <div class="legacy-record" hidden>
     <div class="record" role="group" aria-label="내 탐방 기록">
       <div class="score">${icon('star')}<span class="sr">누적 점수 </span><strong id="score">—</strong></div>
@@ -105,7 +112,7 @@ const ui = `<main>
       <header class="modal-head head-decorate"><h2>🎨 꾸미기</h2><button id="decorate-close" class="modal-x" type="button" aria-label="꾸미기 닫기">${icon('close')}</button></header>
       <div class="modal-body">
         <div id="decorate-body"></div>
-        <small class="decorate-note">지금은 모두 자유롭게 입어 볼 수 있어요. 바꾸면 방 안 모든 사람에게 바로 보여요.</small>
+        <small class="decorate-note">탐방에서 별·황금 별·바위 도장을 모아 점수를 얻으면 장식이 차례로 열려요. 바꾸면 방 안 모든 사람에게 바로 보여요.</small>
       </div>
     </section>
     <div id="settings-panel" class="hud-panel modal settings" role="dialog" aria-label="조작 설정" hidden>
@@ -146,6 +153,7 @@ const ui = `<main>
         </div>
         <div id="guide-text" class="guide-text"></div>
       </div>
+      <footer id="guide-quiz" class="guide-quiz" aria-live="polite" hidden></footer>
     </section>
   </div>
 </main>`;
@@ -194,7 +202,117 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     // 대화가 닫혀 있을 때 새 메시지가 오면 상단 '대화' 메뉴에 작은 점을 띄운다.
     onUnread:n=>{ const dot=$('chat-dot'); if (dot) { dot.hidden=!n; dot.title=n?('새 대화 '+n+'개'):''; } },
     onClose:name=>{ if (activePanel===name) setPanel(null); },
+    // 게임 요소 4종(별 좀기·황금 별·바위 퀴즈 도장·점수별 장식 해금)
+    onGame:(g,info)=>{ handleGameState(g,info); },
+    onCollected:msg=>{ handleCollected(msg); },
+    onQuizResult:msg=>{ handleQuizResult(msg); },
   }});
+  // ── 게임 상태(서버 welcome·collected·quizResult·mission·reset 으로 맞춘다) ──
+  let game={
+    score:0, unlockedItems:[], collected:{stars:[],golds:[]}, stamps:[],
+    stars:[], goldens:[], quizzes:[], unlockScores:{...ITEM_UNLOCK_SCORES},
+    points:{star:5,gold:25,quiz:20}, radius:6
+  };
+  let gameReady=false, progressTimer=0;
+  const gamePending=new Set(), gameRetryAt=new Map(), unlockTimers=new Set();
+  const ITEM_UNLOCK_WORD={cape:'망토를', star:'교사 별을', armor:'전투복을', crown:'면류관을', glow:'빛나는 효과를'};
+  function gameUnlockScore(id){ return Number(game?.unlockScores?.[id]) || ITEM_UNLOCK_SCORES[id] || 0; }
+  function gameItemName(id){ return itemById(id)?.name || id; }
+  function later(fn,ms){
+    const id=setTimeout(()=>{ unlockTimers.delete(id); if(alive) fn(); }, ms);
+    unlockTimers.add(id);
+  }
+  function bumpScoreChip(){
+    const chip=$('game-chip');
+    if(!chip) return;
+    chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
+  }
+  function celebrateUnlock(ids,delay=0){
+    if(!Array.isArray(ids) || !ids.length) return;
+    const run=()=>{
+      playUnlockFanfare();
+      const what=ids.map(id=>ITEM_UNLOCK_WORD[id] || (gameItemName(id)+'을')).join(', ');
+      net.toast(`🎉 새 장식 해금! ${what} 입을 수 있어요!`, 5200, 'unlock');
+      bumpScoreChip();
+    };
+    if(delay>0) later(run,delay); else run();
+  }
+  function syncGameHud(){
+    const chip=$('game-chip');
+    if(!chip) return;
+    chip.hidden=false;
+    const score=Math.max(0,Math.round(Number(game?.score)||0));
+    const scoreEl=$('game-chip-score');
+    if(scoreEl && scoreEl.textContent!==String(score)) scoreEl.textContent=String(score);
+    const c=game?.collected||{};
+    setText($('gp-stars'),`${(c.stars||[]).length}/${game?.stars?.length||15}`);
+    setText($('gp-golds'),`${(c.golds||[]).length}/${game?.goldens?.length||5}`);
+    setText($('gp-stamps'),`${(game?.stamps||[]).length}/${game?.quizzes?.length||2}`);
+  }
+  function handleGameState(next,info){
+    game=next;
+    if(info?.type==='welcome'){
+      gameReady=true;
+      gamePending.clear(); gameRetryAt.clear();
+      if(scene?.game){
+        scene.game.setCatalog({stars:game.stars,goldens:game.goldens});
+        scene.game.setCollected(game.collected);
+      }
+      // 서버가 점수로 걸러 준 장착 아이템에 맞춘다(잠긴 장식은 벗는다).
+      const allowed=new Set(game.unlockedItems||[]);
+      const equip=sanitizeItems(info.items ?? myItems).filter(id=>allowed.has(id));
+      if(JSON.stringify(equip)!==JSON.stringify(myItems)) applyLook(myLook||'pine',equip);
+    } else if(info?.type==='reset'){
+      gamePending.clear(); gameRetryAt.clear();
+      if(scene?.game){
+        scene.game.setCatalog({stars:game.stars,goldens:game.goldens});
+        scene.game.setCollected(game.collected);
+      }
+      if(myItems.length) applyLook(myLook||'pine',[]);
+      for(const st of quizUi.values()){ st.open=false; st.submitting=false; st.msg=''; st.msgOk=false; st.answers=st.answers.map(()=>null); }
+    } else if(info?.type==='mission'){
+      bumpScoreChip();
+      if(info.msg?.newlyUnlocked?.length) celebrateUnlock(info.msg.newlyUnlocked,1700);
+    }
+    syncGameHud();
+    syncDecoratePanel();
+    if(guideCardStone) renderGuideQuiz();
+  }
+  function handleCollected(msg){
+    const key=msg.kind+':'+msg.id;
+    gamePending.delete(key);
+    gameRetryAt.delete(key);
+    if(!msg.ok){
+      if(msg.code==='already') scene?.game?.hide(msg.kind,msg.id);
+      else gameRetryAt.set(key,performance.now()+1500);
+      return;
+    }
+    scene?.game?.pop(msg.kind,msg.id);
+    bumpScoreChip();
+    const pts=Number.isFinite(msg.points)?msg.points:(msg.kind==='gold'?25:5);
+    const total=Math.max(0,Math.round(Number(game?.score)||0));
+    if(msg.kind==='gold'){
+      playGoldenChime();
+      net.toast(`🌟 황금 별 발견! +${pts}점 (총 ${total}점)`, 2400, 'score');
+    } else {
+      playStarChime();
+      net.toast(`⭐ 별 +${pts}점 (총 ${total}점)`, 1600, 'score');
+    }
+    if(msg.newlyUnlocked?.length) celebrateUnlock(msg.newlyUnlocked, msg.kind==='gold'?1500:1100);
+  }
+  function autoCollect(){
+    if(!gameReady || !scene?.game || !net.connected) return;
+    const near=scene.game.nearest(player.x,player.z,3.2);
+    if(!near) return;
+    const key=near.kind+':'+near.id;
+    if(gamePending.has(key)) return;
+    const now=performance.now();
+    if((gameRetryAt.get(key)||0)>now) return;
+    if(net.collect(near.kind,near.id)){
+      gamePending.add(key);
+      gameRetryAt.set(key,now+900); // 확인이 늦으면 잠시 뒤 다시 보낸다
+    }
+  }
   const map=campMap($('mini'));
   let quests=[], prayerPlaceId='prayer';
   let goal=initial.places.find(p=>p.id===focusPlaceId) ?? initial.places.find(p=>p.day===day) ?? initial.places[0];
@@ -572,6 +690,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   $('close-settings').onclick=()=>{setPanel('settings',false);$('tab-settings').focus({preventScroll:true});};
   document.addEventListener('keydown',e=>{
     if (e.key!=='Escape' || mapDialog.open) return;
+    if (gameProgress && !gameProgress.hidden) { setProgressOpen(false); return; }
     if (guideCardStone) { closeGuideCard(); return; }
     if (activePanel) { const tab=panelTabs[activePanel]; setPanel(null); tab?.focus({preventScroll:true}); }
     else if (!$('sign-list').hidden && $('mission').hasAttribute('aria-controls')) {closeSigns();$('mission').focus();}
@@ -648,13 +767,20 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   decorateLookGrid.append(...lookButtons);
   const decorateItemGrid=document.createElement('div'); decorateItemGrid.className='decorate-items';
   decorateItemGrid.setAttribute('role','group'); decorateItemGrid.setAttribute('aria-label','꾸미기 아이템');
-  const itemButtons=CAMP_ITEMS.map(it=>{
+  // 점수로 열리는 순서(망토 50 → 교사 별 100 → 전투복 150 → 면류관 200 → 빛나는 효과 300)대로 보여 준다.
+  const decorateItemList=[...CAMP_ITEMS].sort((a,b)=>(ITEM_UNLOCK_SCORES[a.id]??999)-(ITEM_UNLOCK_SCORES[b.id]??999));
+  const itemButtons=decorateItemList.map(it=>{
     const b=document.createElement('button'); b.type='button'; b.className='decorate-item'; b.dataset.item=it.id;
     b.setAttribute('role','checkbox'); b.title=it.note||it.name;
     const ic=document.createElement('span'); ic.className='decorate-item-icon'; ic.textContent=it.icon; ic.setAttribute('aria-hidden','true');
+    const text=document.createElement('span'); text.className='decorate-item-text';
     const nm=document.createElement('span'); nm.className='decorate-item-name'; nm.textContent=it.name;
-    b.append(ic,nm);
+    const lock=document.createElement('span'); lock.className='decorate-item-lock'; lock.hidden=true;
+    text.append(nm,lock);
+    b.append(ic,text);
+    b.dataset.note=it.note||it.name;
     b.addEventListener('click',()=>{
+      if(b.disabled) return;
       const next=new Set(myItems);
       if(next.has(it.id)) next.delete(it.id); else next.add(it.id);
       applyLook(myLook||'pine',[...next]);
@@ -662,17 +788,31 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     return b;
   });
   decorateItemGrid.append(...itemButtons);
-  const decorateLookTitle=document.createElement('h3'); decorateLookTitle.textContent='옷 색';
-  const decorateItemTitle=document.createElement('h3'); decorateItemTitle.textContent='꾸미기 아이템';
+  const decorateLookTitle=document.createElement('h3'); decorateLookTitle.textContent='옷 색 (언제나 무료)';
+  const decorateItemTitle=document.createElement('h3'); decorateItemTitle.textContent='꾸미기 아이템 (점수로 열려요)';
   decorateBody.append(decorateLookTitle,decorateLookGrid,decorateItemTitle,decorateItemGrid);
   function syncDecoratePanel(){
     const active=myLook||'pine';
     for(const b of lookButtons){const on=b.dataset.look===active;b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));}
-    for(const b of itemButtons){const on=myItems.includes(b.dataset.item);b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));}
+    const score=Math.max(0,Math.round(Number(game?.score)||0));
+    const unlocked=new Set(game?.unlockedItems||[]);
+    for(const b of itemButtons){
+      const id=b.dataset.item, need=gameUnlockScore(id), open=unlocked.has(id), on=open && myItems.includes(id);
+      b.disabled=!open;
+      b.classList.toggle('locked',!open);
+      b.classList.toggle('selected',on);
+      b.setAttribute('aria-checked',String(on));
+      const lock=b.querySelector('.decorate-item-lock');
+      if(lock){ lock.hidden=open; if(!open) lock.textContent=`🔒 ${need}점 필요 · ${Math.min(score,need)}/${need}점`; }
+      const name=itemById(id)?.name||id;
+      b.setAttribute('aria-label', open ? `${name}${on?' 장착 중':' 장착하기'}` : `${name} 잠김, ${need}점 필요 (지금 ${score}점)`);
+      b.title=open ? (b.dataset.note||name) : `${name} · ${need}점을 모으면 열려요 (지금 ${score}점)`;
+    }
   }
   function applyLook(nextLook,nextItems){
     myLook=lookById(nextLook)?nextLook:(myLook||'pine');
-    myItems=sanitizeItems(nextItems);
+    const unlocked=new Set(game?.unlockedItems||[]);
+    myItems=sanitizeItems(nextItems).filter(id=>!gameReady || unlocked.has(id));
     initial.look=myLook; initial.equipment=myItems;
     updateCampLook({look:myLook,items:myItems});
     net.setLook(myLook,myItems);
@@ -681,6 +821,21 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   }
   $('decorate-close').onclick=()=>{setPanel('decorate',false);decorateButton.focus({preventScroll:true});};
   syncDecoratePanel();
+  // ── 점수 칩(오른쪽 위): 누르면 별·황금 별·바위 도장 진행을 작게 펼쳐 보여 준다 ──
+  const gameChip=$('game-chip'), gameProgress=$('game-progress');
+  function setProgressOpen(open){
+    if(!gameChip || !gameProgress) return;
+    gameProgress.hidden=!open;
+    gameChip.setAttribute('aria-expanded',String(!!open));
+    clearTimeout(progressTimer);
+    if(open){ syncGameHud(); progressTimer=setTimeout(()=>{ if(alive && gameProgress){ gameProgress.hidden=true; gameChip.setAttribute('aria-expanded','false'); } },6000); }
+  }
+  gameChip.onclick=()=>{ unlockSfx(); setProgressOpen(gameProgress.hidden); };
+  document.addEventListener('pointerdown',e=>{
+    if(!gameProgress || gameProgress.hidden) return;
+    if(e.target.closest?.('#game-chip, #game-progress')) return;
+    setProgressOpen(false);
+  });
   function drawMap() {
     if (mapOpen()) map.draw(player,state,goal,questAtGoal()?.releaseDay,route,fallback,routeIndex);
   }
@@ -729,6 +884,120 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     $('guide-duration').textContent=stone.durationSec ? ('안내 음성 약 '+Math.round(stone.durationSec)+'초') : '';
     const body=guideCard.querySelector('.modal-body'); if (body) body.scrollTop=0;
   }
+  // ── 바위 퀴즈 + 도장(성자바위·낙타바위) — 돌 안내 카드 아래쪽 붙박이 칸 ──
+  // 서버(game.quizzes)의 문제·보기로 풀고, 제출은 { t:'quiz', rockId, answers } → quizResult 로 답이 온다.
+  const guideQuizBox=$('guide-quiz');
+  const quizUi=new Map(); // rockId → { open, answers[], submitting, msg, msgOk }
+  let quizSubmitTimer=0;
+  function quizForStone(stone){
+    if (!stone) return null;
+    return (game?.quizzes||[]).find(q=>q.placeId===stone.placeId) || null;
+  }
+  function quizState(quizId){
+    let st=quizUi.get(quizId);
+    if (!st) { st={open:false, answers:[], submitting:false, msg:'', msgOk:false}; quizUi.set(quizId,st); }
+    return st;
+  }
+  function quizStamped(quizId){ return Array.isArray(game?.stamps) && game.stamps.includes(quizId); }
+  function renderGuideQuiz(){
+    if (!guideQuizBox) return;
+    const stone=guideCardStone;
+    const quiz=stone ? quizForStone(stone) : null;
+    if (!stone || !quiz) { guideQuizBox.hidden=true; guideQuizBox.replaceChildren(); return; }
+    guideQuizBox.hidden=false;
+    if (quizStamped(quiz.id)) {
+      const badge=document.createElement('div'); badge.className='guide-stamp-done';
+      const ic=document.createElement('span'); ic.textContent='💮'; ic.setAttribute('aria-hidden','true');
+      const txt=document.createElement('span'); txt.textContent='도장 완료!';
+      const pts=document.createElement('b'); pts.textContent=`+${quiz.points||20}점`;
+      badge.append(ic,txt,pts);
+      guideQuizBox.replaceChildren(badge);
+      return;
+    }
+    const st=quizState(quiz.id);
+    if (st.answers.length!==quiz.questions.length) st.answers=quiz.questions.map((_,i)=>st.answers[i] ?? null);
+    if (!st.open) {
+      const b=document.createElement('button'); b.type='button'; b.className='guide-quiz-open';
+      b.textContent=`🎯 퀴즈 풀고 도장 받기 (+${quiz.points||20}점)`;
+      b.onclick=()=>{ unlockSfx(); st.open=true; st.msg=''; renderGuideQuiz(); };
+      guideQuizBox.replaceChildren(b);
+      return;
+    }
+    const wrap=document.createElement('div'); wrap.className='guide-quiz-list';
+    const head=document.createElement('p'); head.className='guide-quiz-head';
+    head.textContent=`🎯 ${quiz.name} 퀴즈 · 다 맞히면 도장 +${quiz.points||20}점`;
+    wrap.append(head);
+    quiz.questions.forEach((q,qi)=>{
+      const fs=document.createElement('fieldset'); fs.className='guide-quiz-q';
+      const lg=document.createElement('legend'); lg.textContent=`${qi+1}. ${q.q}`;
+      const choices=document.createElement('div'); choices.className='guide-quiz-choices';
+      q.choices.forEach((choice,ci)=>{
+        const b=document.createElement('button'); b.type='button'; b.className='quiz-choice';
+        const on=st.answers[qi]===ci;
+        b.textContent=choice; b.setAttribute('aria-pressed',String(on));
+        if (on) b.classList.add('selected');
+        b.onclick=()=>{ if (st.submitting) return; st.answers[qi]=ci; st.msg=''; st.msgOk=false; renderGuideQuiz(); };
+        choices.append(b);
+      });
+      fs.append(lg,choices);
+      wrap.append(fs);
+    });
+    const actions=document.createElement('div'); actions.className='guide-quiz-actions';
+    const ready=st.answers.every(a=>a!=null) && !st.submitting;
+    const submit=document.createElement('button'); submit.type='button'; submit.className='guide-quiz-submit';
+    submit.disabled=!ready;
+    submit.textContent=st.submitting ? '확인 중…' : '💮 도장 도전!';
+    submit.onclick=()=>submitGuideQuiz(quiz);
+    const cancel=document.createElement('button'); cancel.type='button'; cancel.className='guide-quiz-cancel';
+    cancel.textContent='접기';
+    cancel.onclick=()=>{ if (st.submitting) return; st.open=false; st.msg=''; renderGuideQuiz(); };
+    actions.append(submit,cancel);
+    wrap.append(actions);
+    if (st.msg) {
+      const msg=document.createElement('p'); msg.className='guide-quiz-msg'+(st.msgOk?' ok':'');
+      msg.setAttribute('role','status'); msg.textContent=st.msg;
+      wrap.append(msg);
+    }
+    guideQuizBox.replaceChildren(wrap);
+  }
+  function submitGuideQuiz(quiz){
+    const st=quizState(quiz.id);
+    if (!quiz || st.submitting) return;
+    if (!net.connected) { st.msgOk=false; st.msg='연결을 기다리고 있어요. 잠시 뒤 다시 눌러 주세요.'; renderGuideQuiz(); return; }
+    if (!st.answers.every(a=>a!=null)) return;
+    st.submitting=true; st.msg=''; st.msgOk=false;
+    if (!net.submitQuiz(quiz.id, st.answers.slice())) {
+      st.submitting=false; st.msgOk=false; st.msg='연결을 기다리고 있어요. 잠시 뒤 다시 눌러 주세요.'; renderGuideQuiz(); return;
+    }
+    renderGuideQuiz();
+    clearTimeout(quizSubmitTimer);
+    quizSubmitTimer=setTimeout(()=>{
+      if (!alive) return;
+      const s=quizUi.get(quiz.id);
+      if (s?.submitting) { s.submitting=false; s.msgOk=false; s.msg='응답이 늦어지고 있어요. 다시 눌러 주세요.'; renderGuideQuiz(); }
+    }, 5000);
+  }
+  function handleQuizResult(msg){
+    clearTimeout(quizSubmitTimer);
+    const quiz=(game?.quizzes||[]).find(q=>q.id===msg.rockId);
+    const st=quizState(msg.rockId);
+    st.submitting=false;
+    if (msg.ok && msg.stamp) {
+      st.msg=''; st.msgOk=true; st.open=false; st.answers=st.answers.map(()=>null);
+      playStampChime();
+      bumpScoreChip();
+      const total=Math.max(0,Math.round(Number(game?.score)||0));
+      net.toast(`💮 ${quiz?.name||'바위'} 도장 쾅! +${msg.points||quiz?.points||20}점 (총 ${total}점)`, 2600, 'unlock');
+      if (msg.newlyUnlocked?.length) celebrateUnlock(msg.newlyUnlocked, 1400);
+    } else if (msg.ok && msg.alreadyStamped) {
+      st.msg=''; st.msgOk=true; st.open=false;
+    } else {
+      st.msgOk=false;
+      st.msg=msg.message||'아쉬워요! 안내를 다시 듣고 한 번 더 풀어 보세요.';
+      playMissBlip();
+    }
+    if (guideCardStone) renderGuideQuiz();
+  }
   function syncGuideUI(){
     const playing=guidePlayingKey, active=guideCardStone, stone=proximityStone, playingStone=guidePlayingKey?stoneGuideByPlace(guidePlayingKey):null;
     const blocked=!!activePanel || !!active;
@@ -760,7 +1029,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     if (!stone) return;
     if (activePanel) setPanel(null);
     guideCardStone=stone; guideUiKey='';
-    renderGuideText(stone); syncBackdrop(); syncGuideUI();
+    renderGuideText(stone); renderGuideQuiz(); syncBackdrop(); syncGuideUI();
   }
   function closeGuideCard(){
     if (!guideCardStone) return;
@@ -808,6 +1077,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     if (mapOpen()) map.prepare();
     advance();player.update(dt);
     updateProximity();
+    autoCollect();
     scene?.draw(dt,state,serverNow(),reduced);
     if (netDirty && scene && t-lastNetRefresh>70) { scene.refresh(netState(state)); netDirty=false; lastNetRefresh=t; }
     if (t-mapClock>(fallback?125:350)) {
@@ -845,6 +1115,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     scene?.refresh(netState(state));
     if(netMissions) scene?.setMissions(netMissions);
     if(activeMissionId) scene?.setActiveMission(activeMissionId);
+    if(gameReady && scene?.game){ scene.game.setCatalog({stars:game.stars,goldens:game.goldens}); scene.game.setCollected(game.collected); }
   }).catch(()=>{
     if (!alive) return;
     fallback=true;document.body.classList.add('flat');
@@ -863,7 +1134,8 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   });
   return async()=>{
     leaving=true;alive=false;cancelAnimationFrame(animFrame);cancelWalk();player.releaseJoystick();audio?.pause();
-    clearTimeout(statusTimer);
+    clearTimeout(statusTimer); clearTimeout(progressTimer); clearTimeout(quizSubmitTimer);
+    for(const id of unlockTimers) clearTimeout(id); unlockTimers.clear();
     net.destroy();
     scene?.dispose();
     if (audioUrl) URL.revokeObjectURL(audioUrl);

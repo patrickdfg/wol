@@ -1,7 +1,7 @@
 // 캠프 입장 화면: 이름·캐릭터(옷 색)·꾸미기 아이템·PIN 4자리를 정해 localStorage 에 저장하고, 그 값을 이름·캐릭터로 방에 보낸다.
 // 이미 저장된 사람은 다시 묻지 않는다. 주소에 ?name=이름 이 있으면 이름 칸에 미리 채워 준다.
 // 이름 보호(PIN): 서버(codemaru.kr/api/camp/name-auth)가 이름별로 PIN 해시와 기기 세션 토큰을 보관한다.
-import { CAMP_LOOKS, CAMP_ITEMS, DEFAULT_LOOK, lookById, sanitizeItems } from './camp-looks.js';
+import { CAMP_LOOKS, CAMP_ITEMS, ITEM_UNLOCK_SCORES, DEFAULT_LOOK, lookById, sanitizeItems } from './camp-looks.js';
 import { campApiUrl } from './config.js';
 
 const STORAGE_KEY = 'ss-camp.profile.v1';
@@ -149,33 +149,27 @@ export function ensureCampProfile({ nameParam = '', preset = null, message = '' 
     grid.append(...lookButtons);
     fieldset.append(legend, grid);
 
-    // 꾸미기 아이템: 지금은 모두 자유롭게 고를 수 있다(여러 개 동시에 선택 가능).
+    // 꾸미기 아이템은 탐방에서 별·황금 별·바위 도장으로 점수를 모으면 차례로 열린다 — 입장 화면에서는 필요 점수만 미리 보여 준다.
     const itemSet = document.createElement('fieldset'); itemSet.className = 'camp-entry-items';
-    const itemLegend = document.createElement('legend'); itemLegend.textContent = '꾸미기 아이템 (여러 개 고를 수 있어요)';
+    const itemLegend = document.createElement('legend'); itemLegend.textContent = '꾸미기 아이템 (탐방 점수를 모으면 열려요)';
     const itemGrid = document.createElement('div'); itemGrid.className = 'item-grid'; itemGrid.id = 'camp-entry-item-list';
-    itemGrid.setAttribute('role', 'group'); itemGrid.setAttribute('aria-label', '꾸미기 아이템');
-    let selectedItems = new Set(saved?.items || []);
-    const itemButtons = CAMP_ITEMS.map(item => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'item-chip'; b.dataset.item = item.id;
-      b.setAttribute('role', 'checkbox'); b.title = item.note || item.name;
-      const icon = document.createElement('span'); icon.className = 'item-icon'; icon.textContent = item.icon;
-      const name = document.createElement('span'); name.className = 'item-name'; name.textContent = item.name;
-      b.append(icon, name);
-      b.addEventListener('click', () => {
-        if (selectedItems.has(item.id)) selectedItems.delete(item.id); else selectedItems.add(item.id);
-        syncItems();
+    itemGrid.setAttribute('role', 'list'); itemGrid.setAttribute('aria-label', '꾸미기 아이템 열림 점수');
+    const itemButtons = [...CAMP_ITEMS]
+      .sort((a, b) => (ITEM_UNLOCK_SCORES[a.id] ?? 999) - (ITEM_UNLOCK_SCORES[b.id] ?? 999))
+      .map(item => {
+        const need = ITEM_UNLOCK_SCORES[item.id] ?? 0;
+        const chip = document.createElement('div'); chip.className = 'item-chip locked'; chip.dataset.item = item.id;
+        chip.setAttribute('role', 'listitem'); chip.title = `${item.note || item.name} · ${need}점을 모으면 열려요`;
+        const icon = document.createElement('span'); icon.className = 'item-icon'; icon.textContent = item.icon; icon.setAttribute('aria-hidden', 'true');
+        const name = document.createElement('span'); name.className = 'item-name'; name.textContent = item.name;
+        const lock = document.createElement('span'); lock.className = 'item-lock'; lock.textContent = `🔒 ${need}점`;
+        chip.append(icon, name, lock);
+        return chip;
       });
-      return b;
-    });
-    function syncItems() {
-      for (const b of itemButtons) {
-        const on = selectedItems.has(b.dataset.item);
-        b.classList.toggle('selected', on);
-        b.setAttribute('aria-checked', String(on));
-      }
-    }
     itemGrid.append(...itemButtons);
-    itemSet.append(itemLegend, itemGrid);
+    const itemNote = document.createElement('small'); itemNote.className = 'camp-entry-itemnote';
+    itemNote.textContent = '별 +5점 · 황금 별 +25점 · 바위 도장 +20점을 모아 꾸미기에서 입어 보세요.';
+    itemSet.append(itemLegend, itemGrid, itemNote);
 
     // 이름 보호: 4자리 PIN (비워도 된다 — 나중에 처음 정할 수 있다)
     const pinLabel = document.createElement('label'); pinLabel.className = 'camp-entry-field camp-entry-pin';
@@ -207,7 +201,7 @@ export function ensureCampProfile({ nameParam = '', preset = null, message = '' 
     form.append(eyebrow, title, hint, nameLabel, fieldset, itemSet, pinLabel, go, note);
     overlay.append(form);
     document.body.append(overlay);
-    syncLooks(); syncItems(); syncGo();
+    syncLooks(); syncGo();
     if (message) setNote(message, true); else setNote(defaultPinNote());
 
     form.addEventListener('submit', async ev => {
@@ -225,7 +219,7 @@ export function ensureCampProfile({ nameParam = '', preset = null, message = '' 
         const profile = {
           name,
           look: lookById(selectedLook) ? selectedLook : DEFAULT_LOOK,
-          items: sanitizeItems([...selectedItems]),
+          items: sanitizeItems(saved?.items || []),
           pin: pinText,
           session: res.session || (sameName ? saved.session || '' : ''),
           clientId: saved?.clientId || makeClientId()

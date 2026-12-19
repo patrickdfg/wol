@@ -14,7 +14,7 @@ export function lookById(id) {
 }
 
 // 3D 장식(js/scene/camp-rewards.js 의 decorate)이 아는 아이템 id 와 순서 그대로다.
-// 지금은 모두 자유롭게 고를 수 있다(점수 잠금 없음).
+// 옷 색(CAMP_LOOKS) 6종은 0점부터 무료이고, 3D 장식(CAMP_ITEMS)은 점수를 모으면 차례로 열린다.
 export const CAMP_ITEMS = Object.freeze([
   { id: 'cape', name: '망토', icon: '🧣', note: '어깨 뒤로 흐르는 금테 망토' },
   { id: 'crown', name: '면류관', icon: '👑', note: '머리 위 금빛 면류관' },
@@ -22,6 +22,17 @@ export const CAMP_ITEMS = Object.freeze([
   { id: 'star', name: '교사 별', icon: '⭐', note: '가슴에 다는 별 배지' },
   { id: 'glow', name: '빛나는 효과', icon: '✨', note: '발밑과 팔찌에 번지는 빛' }
 ]);
+// 점수로 열리는 3D 장식의 필요 점수. 서버(patrickdfg/codemaru-platform worker/wol-camp-game.js ITEM_UNLOCK_SCORES)와 같은 값이다.
+export const ITEM_UNLOCK_SCORES = Object.freeze({
+  cape: 50,   // 망토
+  star: 100,  // 교사 별
+  armor: 150, // 전투복
+  crown: 200, // 면류관
+  glow: 300   // 빛나는 효과
+});
+export function itemUnlockScore(id) {
+  return ITEM_UNLOCK_SCORES[id] ?? 0;
+}
 export const ITEM_IDS = Object.freeze(CAMP_ITEMS.map(i => i.id));
 export function itemById(id) {
   return CAMP_ITEMS.find(i => i.id === id) || null;

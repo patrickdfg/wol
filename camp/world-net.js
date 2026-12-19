@@ -12,6 +12,14 @@ const CHAT_HISTORY_MAX = 30;
 
 const fmtSec = ms => (Math.max(0, Number(ms) || 0) / 1000).toFixed(1);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const normalizeCollected = c => ({
+  stars: Array.isArray(c?.stars) ? c.stars.filter(v => typeof v === 'string') : [],
+  golds: Array.isArray(c?.golds) ? c.golds.filter(v => typeof v === 'string') : []
+});
+const emptyGame = () => ({
+  score: 0, unlockedItems: [], collected: { stars: [], golds: [] }, stamps: [],
+  stars: [], goldens: [], quizzes: [], unlockScores: {}, points: { star: 5, gold: 25, quiz: 20 }, radius: 6
+});
 
 function node(tag, className, text) {
   const n = document.createElement(tag);
@@ -25,7 +33,8 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
     id: null, name: name || '', look: look || '', items: sanitizeItems(items), session: session || '',
     missions: [], progress: {}, chat: [], players: new Map(),
     online: 0, ws: null, closed: false, retry: 0, reconnectTimer: null,
-    serverAt: 0, perfAt: 0, selected: null, error: '', errorUntil: 0, chatOpen: false
+    serverAt: 0, perfAt: 0, selected: null, error: '', errorUntil: 0, chatOpen: false,
+    game: emptyGame()
   };
   const serverNow = () => state.serverAt + (performance.now() - state.perfAt);
   const myPos = () => (hooks.getPosition ? hooks.getPosition() : { x: 0, z: 0, rot: 0, anim: 0 });
@@ -364,15 +373,16 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
     }
   }
 
-  function showToast(text) {
+  function showToast(text, ms = 6000, kind = '') {
     if (!text) return;
     toast.textContent = text;
     toast.hidden = false;
-    toast.classList.remove('show');
+    toast.classList.remove('show', 'score', 'unlock');
+    if (kind) toast.classList.add(kind);
     void toast.offsetWidth; // 애니메이션 다시 시작
     toast.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; toast.classList.remove('show'); }, 6000);
+    toastTimer = setTimeout(() => { toast.hidden = true; toast.classList.remove('show'); }, ms);
   }
 
   // ── 메시지 처리 ──
@@ -394,6 +404,20 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
         hooks.onMissions?.(state.missions);
         hooks.onActiveMission?.(state.selected);
         renderChat(); renderMission(true);
+        // 게임 요소 4종의 자료와 내 기록(점수·열린 장식·모은 별·도장)은 welcome 과 함께 온다.
+        state.game = {
+          score: Number(msg.score) || 0,
+          unlockedItems: Array.isArray(msg.unlockedItems) ? msg.unlockedItems.slice() : [],
+          collected: normalizeCollected(msg.collected),
+          stamps: Array.isArray(msg.stamps) ? msg.stamps.filter(v => typeof v === 'string') : [],
+          stars: Array.isArray(msg.stars) ? msg.stars : [],
+          goldens: Array.isArray(msg.goldens) ? msg.goldens : [],
+          quizzes: Array.isArray(msg.quizzes) ? msg.quizzes : [],
+          unlockScores: msg.unlockScores && typeof msg.unlockScores === 'object' ? { ...msg.unlockScores } : {},
+          points: msg.points && typeof msg.points === 'object' ? { ...msg.points } : { star: 5, gold: 25, quiz: 20 },
+          radius: Number(msg.radius) || 6
+        };
+        hooks.onGame?.(state.game, { type: 'welcome', items: Array.isArray(msg.items) ? msg.items : [] });
         break;
       }
       case 'join':
@@ -454,7 +478,35 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
             bubble + ' ' + msg.place + '위! ' + fmtSec(msg.timeMs) + '초 (+' + msg.points + '점)');
         }
         if (msg.event === 'expire' && msg.announcement) showToast(msg.announcement);
+        // 미션 완주 점수도 장식 해금 점수에 들어간다 — 내 완주 소식에 score·unlockedItems·newlyUnlocked 가 함께 온다.
+        if (msg.event === 'finish' && msg.id === state.id && Number.isFinite(msg.score)) {
+          state.game.score = msg.score;
+          if (Array.isArray(msg.unlockedItems)) state.game.unlockedItems = msg.unlockedItems.slice();
+          hooks.onGame?.(state.game, { type: 'mission', msg });
+        }
         renderMission(true);
+        break;
+      }
+      case 'collected': {
+        // 별을 주웠다는 서버 확인(나에게만 온다). 점수·열린 장식·collected 를 함께 맞춘다.
+        const g = state.game;
+        if (Number.isFinite(msg.score)) g.score = msg.score;
+        if (Array.isArray(msg.unlockedItems)) g.unlockedItems = msg.unlockedItems.slice();
+        if (msg.collected) g.collected = normalizeCollected(msg.collected);
+        if (Array.isArray(msg.stamps)) g.stamps = msg.stamps.slice();
+        hooks.onGame?.(state.game, { type: 'collected', msg });
+        hooks.onCollected?.(msg);
+        break;
+      }
+      case 'quizResult': {
+        // 바위 퀴즈 결과(나에게만 온다). 맞히면 도장(+20점)과 열린 장식이 돌아온다.
+        const g = state.game;
+        if (Number.isFinite(msg.score)) g.score = msg.score;
+        if (Array.isArray(msg.unlockedItems)) g.unlockedItems = msg.unlockedItems.slice();
+        if (msg.collected) g.collected = normalizeCollected(msg.collected);
+        if (Array.isArray(msg.stamps)) g.stamps = msg.stamps.slice();
+        hooks.onGame?.(state.game, { type: 'quiz', msg });
+        hooks.onQuizResult?.(msg);
         break;
       }
       case 'error':
@@ -473,6 +525,8 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
         state.chat = [];
         unread = 0; chatUnread.hidden = true; chatUnread.textContent = ''; hooks.onUnread?.(0);
         for (const m of state.missions) state.progress[m.id] = { missionId: m.id, roundNo: 1, finishers: [], racing: [], scores: [], top: [] };
+        state.game = { ...state.game, score: 0, unlockedItems: [], collected: { stars: [], golds: [] }, stamps: [] };
+        hooks.onGame?.(state.game, { type: 'reset' });
         renderChat(); renderMission(true);
         break;
       default: break;
@@ -536,6 +590,17 @@ export function createCampRoom({ token, name, look = '', items = [], session = '
     get online() { return state.online; },
     get id() { return state.id; },
     get connected() { return !!state.ws && state.ws.readyState === 1; },
+    get game() { return state.game; },
+    // 별 줍기·바위 퀴즈 제출 — 연결되어 있을 때만 보내고, 결과는 collected / quizResult 로 돌아온다.
+    collect(kind, id) {
+      if (!state.ws || state.ws.readyState !== 1) return false;
+      try { state.ws.send(JSON.stringify({ t: 'collect', kind, id })); return true; } catch { return false; }
+    },
+    submitQuiz(rockId, answers) {
+      if (!state.ws || state.ws.readyState !== 1 || !Array.isArray(answers)) return false;
+      try { state.ws.send(JSON.stringify({ t: 'quiz', rockId, answers })); return true; } catch { return false; }
+    },
+    toast(text, ms, kind) { showToast(text, ms, kind); },
     peers: peerList,
     destroy() {
       state.closed = true;
