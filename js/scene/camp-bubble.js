@@ -7,7 +7,7 @@ export const BUBBLE_MS = 5200;
 
 export function campBubble(name, text) {
   const c = document.createElement('canvas'), ctx = c.getContext('2d');
-  const size = 40, nameSize = 27, pad = 24, maxTextWidth = 560, lineHeight = size * 1.28, maxLines = 2;
+  const size = 40, nameSize = 32, pad = 24, maxTextWidth = 560, lineHeight = size * 1.28, maxLines = 2;
   const textFont = '700 ' + size + 'px ' + FONT, nameFont = '700 ' + nameSize + 'px ' + FONT;
   ctx.font = textFont;
   const chars = Array.from(String(text ?? '').normalize('NFC').replace(/\s+/g, ' ').trim());
@@ -83,7 +83,7 @@ export function campBubble(name, text) {
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false, transparent: true, fog: false }));
   sprite.center.set(0.5, 0);
   sprite.renderOrder = 7;
-  const baseHeight = 0.52;
+  const baseHeight = 0.78;
   sprite.userData = { bubble: true, baseHeight, aspect: c.width / c.height };
   sprite.scale.set(baseHeight * sprite.userData.aspect, baseHeight, 1);
   return sprite;
