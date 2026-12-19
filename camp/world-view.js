@@ -4,8 +4,9 @@ import { CampPlayer } from './world-camera.js';
 import { cumulative, findRoute } from '../js/navgraph.js';
 import { campMap } from './world-map.js';
 import { buildCampScene } from './world-scene.js';
-import {playCaptureChime} from './world-chime.js';
-import {animalPosition} from '../js/scene/camp-orbit.js';
+import { playCaptureChime } from './world-chime.js';
+import { animalPosition } from '../js/scene/camp-orbit.js';
+import { createCampRoom } from './world-net.js';
 
 // 본문과 분리한 장식 아이콘은 단추 이름을 바꾸지 않는다.
 const icons={
@@ -98,7 +99,7 @@ const ui = `<main>
 const $ = id => document.getElementById(id);
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase}) {
+window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase,token}) {
   initial.assetApi=api;
   document.body.innerHTML=ui;
   let alive=true, ready=false, fallback=false, parked=false, leaving=false, busy=false;
@@ -114,6 +115,20 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   player.setPosition(position.x,position.z,position.rot);
   player.faceCameraBehind();
   player.bindJoystick($('stick'),$('stick').firstElementChild);
+  // 실시간 멀티플레이 방: 다른 사람 위치·채팅·미션(레이스)을 WebSocket 으로 주고받는다.
+  const netPeers=new Map(); let netDirty=false, netOnline=null, netSentAt=0, netLastX=player.x, netLastZ=player.z, lastNetRefresh=0;
+  const netState=s=>({...s, online:netOnline ?? s.online ?? null, peers:[...netPeers.values()]});
+  const net=createCampRoom({ token, name:initial.nickname, hooks:{
+    getPosition:()=>({x:player.x,z:player.z,rot:player.rot,anim:player.anim}),
+    onPeers:list=>{
+      netPeers.clear();
+      for(const p of list) netPeers.set(p.id,{id:p.id,nickname:p.name,x:p.x,z:p.z,rot:p.rot||0,anim:p.anim||0,equipment:[]});
+      netDirty=true;
+    },
+    onOnline:n=>{ netOnline=n; state.online=n; updateHud(); },
+    onBubble:(id,who,text)=>{ scene?.say(id,who,text); },
+    onSnap:(x,z,rot)=>{ if(Number.isFinite(x)&&Number.isFinite(z)) player.setPosition(x,z,Number.isFinite(rot)?rot:player.rot); },
+  }});
   const map=campMap($('mini'));
   let quests=[], prayerPlaceId='prayer';
   let goal=initial.places.find(p=>p.id===focusPlaceId) ?? initial.places.find(p=>p.day===day) ?? initial.places[0];
@@ -249,11 +264,11 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
       const next=await api('world-state');
       if (!alive || leaving) return;
       state=next;syncTime=performance.now();
-      scene?.refresh(state);
+      scene?.refresh(netState(state));
       updateHud();
     } catch (err) {
       if (alive) {
-        state={...state,peers:[],animals:[],density:[],online:null};scene?.refresh(state);
+        state={...state,peers:[],animals:[],density:[],online:null};scene?.refresh(netState(state));
         status(err.message);updateHud();
       }
     } finally {pollBusy=false;}
@@ -524,11 +539,17 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     if (!$('mini').hidden) map.prepare();
     advance();player.update(dt);
     scene?.draw(dt,state,serverNow(),reduced);
+    if (netDirty && scene && t-lastNetRefresh>70) { scene.refresh(netState(state)); netDirty=false; lastNetRefresh=t; }
     if (t-mapClock>(fallback?125:350)) {
       drawMap();
       mapClock=t;updateHud();
     }
-    if (!inFlight && !busy && t-sentAt>(gap(position,player)>0.02 ? 500 : 3500)) {
+    // 내 위치를 10Hz(멈춰 있으면 1Hz)로 방에 보낸다.
+    const movedNow=Math.hypot(player.x-netLastX,player.z-netLastZ)>0.02;
+    if (t-netSentAt>(movedNow?100:1000)) {
+      if (net.sendMove(player.x,player.z,player.rot,player.anim)) { netSentAt=t; netLastX=player.x; netLastZ=player.z; }
+    }
+    if (!inFlight && !busy && t-sentAt>(gap(position,player)>0.02 ? (net.connected?2500:500) : 3500)) {
       sentAt=t;void sync().catch(()=>{});
     }
     if (t-pollAt>=3500) {pollAt=t;void poll();}
@@ -549,6 +570,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   void prepareScene().then(created=>{
     scene=created;
     scene?.setSigns(quests);
+    scene?.refresh(netState(state));
   }).catch(()=>{
     if (!alive) return;
     fallback=true;document.body.classList.add('flat');
@@ -568,6 +590,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   });
   return async()=>{
     leaving=true;alive=false;cancelAnimationFrame(animFrame);cancelWalk();player.releaseJoystick();audio?.pause();
+    net.destroy();
     compact.onchange=null;
     scene?.dispose();
     if (audioUrl) URL.revokeObjectURL(audioUrl);

@@ -234,7 +234,7 @@ function camelRock(scene) {
   geometry.addGroup(0, groups[0], 0);
   geometry.addGroup(groups[0], positions.length / 3 - groups[0], 1);
   geometry.computeVertexNormals();
-  const tex = new THREE.TextureLoader().load('/works/nakta-bawi-1.0864b6af.webp');
+  const tex = new THREE.TextureLoader().load('works/nakta-bawi-1.0864b6af.webp');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const stone = new THREE.Mesh(geometry, [
@@ -364,7 +364,7 @@ export function grassMaterial(bankTexture) {
     ctx.restore();
     texture.needsUpdate = true;
   };
-  image.src = '/works/nakta-bawi-1.0864b6af.webp';
+  image.src = 'works/nakta-bawi-1.0864b6af.webp';
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTurf = { value: texture };

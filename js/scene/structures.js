@@ -440,7 +440,7 @@ function buildWaterfall(scene) {
     fog: true,
     side: THREE.DoubleSide,
   });
-  const wetPhoto=new THREE.TextureLoader().load('/works/oasis-falls-o1.fed296ae.webp');
+  const wetPhoto=new THREE.TextureLoader().load('works/oasis-falls-o1.fed296ae.webp');
   wetPhoto.colorSpace=THREE.SRGBColorSpace;wetPhoto.anisotropy=4;
   mat.uniforms.uFlow={value:wetPhoto};
   const mineral=new THREE.MeshStandardMaterial({map:wetPhoto,roughness:.56,metalness:.04,side:THREE.DoubleSide,
@@ -826,7 +826,7 @@ export function makeSculptedPine(seed = 1, scale = 1, sunlit = false) {
 function symbolPine() {
   const tree = new THREE.Group(),
     bough = pineBough();
-  const image = new THREE.TextureLoader().load('/works/symbol-bark.0dba465d.webp');
+  const image = new THREE.TextureLoader().load('works/symbol-bark.0dba465d.webp');
   image.wrapT = image.wrapS = THREE.RepeatWrapping;
   image.colorSpace = THREE.SRGBColorSpace;
   image.anisotropy = 4;

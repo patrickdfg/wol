@@ -121,7 +121,7 @@ export async function buildCampScene(canvas, camera, player, initial, running, s
     let width=0,height=0,lastTrail=-Infinity,simple,lastX,lastZ,elapsed=0;
     delivered=true;
     return {
-      refresh: actors.refresh, play:actors.play,
+      refresh: actors.refresh, play:actors.play, say:actors.say,
       setSigns:signs.set,
       pick(ndc) { return signs.pick(camera,ndc) ?? actors.pickActor(camera,ndc); },
       draw(dt,state,serverNow,reduced) {

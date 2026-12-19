@@ -244,3 +244,63 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
   background:var(--glass);position:absolute;right:var(--margin);top:var(--margin);border-radius:14px;
 }
 .flat #stage>aside #legend {top:calc(var(--margin) + 48px);padding:0 4px;gap:6px}
+
+/* ── 멀티플레이 방: 미션 패널 · 함께 대화 · 완주 알림 ── */
+.camp-dock {
+  position:absolute;right:var(--margin);bottom:var(--margin);z-index:4;
+  display:flex;flex-direction:column;gap:8px;width:min(300px,34vw);max-height:calc(100dvh - 2 * var(--margin) - 20px);
+  pointer-events:none;
+}
+.dock-card {
+  pointer-events:auto;background:var(--glass);border:var(--edge);border-radius:18px;box-shadow:var(--shadow);
+  color:var(--ivory);padding:10px 12px;font-size:.88rem;
+}
+.dock-card>header {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.dock-card h2 {margin:0;font-size:.98rem;letter-spacing:-.02em;flex:1}
+.dock-card h3 {margin:10px 0 4px;font-size:.8rem;color:var(--jade);font-weight:650}
+.dock-card button {min-height:32px;padding:4px 11px;font-size:.8rem}
+.dock-body {margin-top:8px;max-height:min(56dvh,520px);overflow:auto;overscroll-behavior:contain}
+.mission-tabs {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.mission-tab {display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.15;padding:5px 9px;background:#ffffff12;border:1px solid #e1fff03a}
+.mission-tab small {color:var(--jade);font-weight:600;font-size:.68rem}
+.mission-tab.active {background:#ffcd6822;border-color:var(--gold);color:#fff}
+.mission-tab span {font-size:.78rem}
+.mission-name {display:block;font-size:.95rem;color:var(--ivory)}
+.mission-desc {margin:4px 0 2px;font-size:.8rem;color:#e4f5ee;line-height:1.4}
+.mission-rule {margin:0 0 8px;font-size:.74rem;color:var(--gold);font-weight:600}
+.mission-status-row {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
+.mission-status {font-size:.8rem;font-weight:650;line-height:1.35}
+.mission-status.ready {color:var(--gold)}
+.mission-status.error {color:#ffb9ab}
+.mission-start {background:var(--gold);color:var(--ink);font-weight:800;border:0;min-height:38px;padding:6px 16px;flex:none}
+.mission-start:disabled {background:#ffffff1c;color:#c9dcd6;border:1px solid #fff3}
+.mission-now {display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.78rem;color:#e4f5ee}
+.mission-now .racer strong {color:var(--ivory)}
+.mission-now .racer.mine strong {color:var(--gold)}
+.mission-finishers,.mission-top,.mission-scores {list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:.79rem}
+.mission-finishers li,.mission-top li,.mission-scores li {display:flex;justify-content:space-between;gap:8px;background:#ffffff0f;border-radius:9px;padding:4px 8px}
+.mission-finishers li strong,.mission-top li strong,.mission-scores li strong {font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mission-finishers li span,.mission-top li span,.mission-scores li span {color:var(--jade);white-space:nowrap}
+.mission-finishers li.mine {background:#ffcd6826;border:1px solid #ffcd6855}
+.muted {color:#b9d4cc;font-weight:500}
+.chat-unread {background:var(--gold);color:var(--ink);border-radius:11px;padding:1px 8px;font-size:.74rem;font-weight:800}
+.chat-list {list-style:none;margin:0 0 6px;padding:0;max-height:150px;overflow-y:auto;display:grid;gap:3px;font-size:.8rem;align-content:start}
+.chat-list li {line-height:1.35;background:#ffffff0d;border-radius:9px;padding:4px 8px;word-break:break-word;overflow-wrap:anywhere}
+.chat-list li strong {color:var(--gold);margin-right:6px;font-weight:700}
+.chat-list li.mine strong {color:#b1e7cf}
+.chat-form {display:flex;gap:5px}
+.chat-input {flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid #e1fff04a;background:#ffffff14;color:var(--ivory);font:inherit;font-size:.84rem}
+.chat-input::placeholder {color:#b9d4cc}
+.chat-send {background:var(--pine);color:#fff;border:0;flex:none;font-weight:700}
+.chat-note {display:block;min-height:1em;margin-top:3px;color:var(--jade);font-size:.7rem}
+.net-toast {
+  position:absolute;top:var(--margin);left:50%;transform:translate(-50%,-12px);z-index:7;pointer-events:none;
+  background:#103f3df4;border:2px solid var(--gold);color:var(--ivory);border-radius:16px;padding:10px 18px;
+  font-weight:750;font-size:.98rem;box-shadow:var(--shadow);opacity:0;transition:opacity .25s,transform .25s;max-width:min(86vw,520px);text-align:center;
+}
+.net-toast.show {opacity:1;transform:translate(-50%,0)}
+@media (max-width:700px) {
+  .camp-dock {width:min(236px,58vw);bottom:calc(var(--margin) + 4px)}
+  .dock-body {max-height:38dvh}
+  .net-toast {top:auto;bottom:calc(var(--margin) + 120px);font-size:.86rem}
+}

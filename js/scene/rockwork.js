@@ -5,7 +5,7 @@ import { terrainHeight as H, rng, addCollider, LANDMARK_BY_ID } from '../map.js'
 import { buildRelief } from './relief.js';
 import { lam, mesh, box, cyl, glowMat } from './kit.js';
 
-const granitePhoto = '/works/nakta-bawi-1.0864b6af.webp';
+const granitePhoto = 'works/nakta-bawi-1.0864b6af.webp';
 const night = { value: 0 };
 export function setGardenNight(value) {
   night.value = value;
@@ -128,7 +128,7 @@ export function granite() {
 let weatheredStone;
 export function gardenGranite() {
   if (weatheredStone) return weatheredStone;
-  const grain = new THREE.TextureLoader().load('/works/hillside-granite.6e85a40f.webp');
+  const grain = new THREE.TextureLoader().load('works/hillside-granite.6e85a40f.webp');
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   grain.colorSpace = THREE.SRGBColorSpace;
   grain.anisotropy = 4;

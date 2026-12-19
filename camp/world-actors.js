@@ -3,6 +3,7 @@ import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {bankBytes,bankRef} from './model-bank.js';
 import { CampAvatar, campLabel } from '../js/scene/camp-avatar.js';
+import { campBubble, BUBBLE_MS } from '../js/scene/camp-bubble.js';
 import { decorate, gift, sample, wishTree } from '../js/scene/camp-rewards.js';
 import { art, group, honey, jade, ivory, tau } from '../js/scene/camp-art.js';
 import { groundHeight } from '../js/map.js';
@@ -127,7 +128,7 @@ export function createActors(scene, initial) {
   }
   function refresh(s) {
     decorate(mine,s.equipment,models,attachGlb);
-    for (const [id,a] of remotes) if (!s.peers.some(p=>p.id===id)) { a.dispose(); remotes.delete(id); }
+    for (const [id,a] of remotes) if (!s.peers.some(p=>p.id===id)) { dropBubble(a); a.dispose(); remotes.delete(id); }
     for (const p of s.peers) {
       const a=remotes.get(p.id) ?? participant(p.nickname);
       remotes.set(p.id,a);
@@ -288,9 +289,11 @@ export function createActors(scene, initial) {
     mine.root.visible=!player.hideSelf;
     camera.updateMatrixWorld();
     fitLabel(mine.label,camera,mine);
+    updateBubble(mine,camera);
     for (const a of remotes.values()) {
       updateParticipant(a,dt,camera);
       fitLabel(a.label,camera,a);
+      updateBubble(a,camera);
     }
     for (const sign of signs) {
       const d=sign.position.distanceTo(camera.position);
@@ -407,6 +410,41 @@ export function createActors(scene, initial) {
     }
     return null;
   }
+  // 머리 위 말풍선(채팅·미션 완주 알림). id 가 'mine' 이면 내 아바타, 아니면 그 사람의 아바타에 띄운다.
+  function dropBubble(a) {
+    const b=a.campBubble;
+    if (!b) return;
+    b.sprite.removeFromParent();
+    b.sprite.material.map?.dispose();
+    b.sprite.material.dispose();
+    a.campBubble=null;
+  }
+  function updateBubble(a,camera) {
+    const b=a.campBubble;
+    if (!b) return;
+    const left=b.until-performance.now();
+    if (left<=0) { dropBubble(a); return; }
+    const d=camera.position.distanceTo(a.root.position);
+    const k=THREE.MathUtils.clamp(d/7.75,.49,3.4);
+    const h=b.sprite.userData.baseHeight*k;
+    b.sprite.scale.set(h*b.sprite.userData.aspect,h,1);
+    const lab=a.label;
+    const base=lab ? lab.position.y+lab.scale.y*.5 : 1.92*k;
+    b.sprite.position.y=base+.06;
+    const far=1-THREE.MathUtils.smoothstep(d,26,36);
+    const opacity=Math.min(1,left/450)*far*(a.fade??1);
+    b.sprite.visible=opacity>.01 && a.root.visible!==false;
+    b.sprite.material.opacity=opacity;
+  }
+  function say(id,name,text) {
+    const a=id==='mine' ? mine : remotes.get(id);
+    if (!a) return;
+    dropBubble(a);
+    const sprite=campBubble(name,text);
+    sprite.position.y=2.05;
+    a.root.add(sprite);
+    a.campBubble={sprite,until:performance.now()+BUBBLE_MS};
+  }
   refresh(initial);
-  return {refresh,draw,play,pickActor};
+  return {refresh,draw,play,pickActor,say};
 }

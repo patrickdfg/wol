@@ -142,7 +142,7 @@ export function buildRelief(scene, id, { x, z, yaw = 0, height, width = null, de
   group.userData.height = height;
   group.userData.radius = Math.hypot(w, height, 2 * dep) / 2;
   scene.add(group);
-  loader.load('/works/' + c.f, (tex) => {
+  loader.load('works/' + c.f, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     tex.generateMipmaps = true;
@@ -194,7 +194,7 @@ export function buildRelief(scene, id, { x, z, yaw = 0, height, width = null, de
 export function cutoutMaterial(id, opts = {}) {
   const c = CUTOUTS[id];
   if (!c) return null;
-  const tex = loader.load('/works/' + c.f);
+  const tex = loader.load('works/' + c.f);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return new THREE.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.18, ...opts });

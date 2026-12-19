@@ -3,6 +3,9 @@
 // guideWorld(ctx,placeId), queueWorldEffect(ctx,placeId,effect)는 탭 메모리에서 계정·회차별로만 이어진다.
 import { isShowcase } from './world-places.js';
 import { icon } from './trailhead.js';
+import { CAMP_CONNECT_SRC } from './config.js';
+// 저장소 루트(.../wol/). GitHub Pages 처럼 하위 경로에서 열어도 월드 iframe 의 파일을 찾을 수 있게 한다.
+const ROOT = new URL('../', import.meta.url).href;
 const pending = new Map();
 function scope(ctx) { return JSON.stringify([ctx.state.session.id, ctx.state.user.id]); }
 function update(ctx, data) { pending.set(scope(ctx), {...pending.get(scope(ctx)), ...data}); }
@@ -51,10 +54,11 @@ export function renderWorld(ctx) {
   frame.className = 'world-frame';
   frame.srcdoc = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'">
-  <link rel="stylesheet" href="/camp/world.css">
-  <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
-  <script type="module" src="/camp/world-view.js"></script></head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${CAMP_CONNECT_SRC} blob: data:; media-src 'self' blob:; object-src 'none'">
+  <base href="${ROOT}">
+  <link rel="stylesheet" href="${ROOT}camp/world.css">
+  <script type="importmap">{"imports":{"three":"${ROOT}vendor/three/build/three.module.js","three/addons/":"${ROOT}vendor/three/examples/jsm/"}}</script>
+  <script type="module" src="${ROOT}camp/world-view.js"></script></head>
   <body><p role="status">월명동 지도를 준비하고 있습니다.</p></body></html>`;
   const restore = document.createElement('button');
   restore.type = 'button';
@@ -94,6 +98,7 @@ export function renderWorld(ctx) {
           return ctx.open(view);
         },
         focusPlaceId:focus.placeId ?? ctx.state.focusPlaceId, effect:focus.effect,
+        token:ctx.token,
       });
     } catch (e) {
       if (!gone) frame.contentDocument.body.textContent = e.message || '월드 연결을 확인해 주세요.';

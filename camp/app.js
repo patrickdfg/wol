@@ -1,5 +1,6 @@
 import { decorateQuestDialog, renderCampHome } from './trailhead.js';
 import { button, el } from './profile-dom.js';
+import { campApiUrl } from './config.js';
 
 const main = document.querySelector('#main');
 const notice = document.querySelector('#notice');
@@ -21,6 +22,8 @@ let room;
 let dialog;
 let view;
 let stopAuto;
+// 주소에 ?name=민수 처럼 이름을 붙여 열면 그 이름으로 캠프에 들어간다(여러 명이 각자 다른 이름으로 접속할 때).
+const nameParam = (() => { try { return (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 12); } catch { return ''; } })();
 
 function announce(message) {
   notice.textContent = message;
@@ -82,7 +85,7 @@ function signedOut(message = '') {
 async function request(action, body, bearer, sessionId) {
   const [route, query = ''] = action.split('?');
   if (!/^[a-zA-Z0-9_-]+$/.test(route)) throw new Error('요청 경로를 확인해 주세요.');
-  const url = new URL('/api/camp/' + route, location.origin);
+  const url = new URL(campApiUrl(route));
   url.search = query;
   const headers = { Accept: 'application/json' };
   if (bearer) headers.Authorization = 'Bearer ' + bearer;
@@ -120,7 +123,7 @@ async function startTrial() {
     token = sessionStorage.getItem(tokenKey);
     if (!token) {
       sessionStorage.removeItem(sessionKey);
-      const auth = await request('demo', {}, null);
+      const auth = await request('demo', nameParam ? { name: nameParam } : {}, null);
       if (revision !== transition) return;
       if (!auth.token) throw new Error();
       token = auth.token;
@@ -294,6 +297,7 @@ async function open(key) {
       return current.api(action, body);
     },
     open: next => fresh() && open(next),
+    token,
     refresh: async () => {
       if (!fresh()) return;
       if (state.session) {
