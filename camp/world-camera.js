@@ -24,13 +24,14 @@ export class CampPlayer extends LocalPlayer {
     canvas.addEventListener('lostpointercapture',e=>{
       if (!this.pointers.delete(e.pointerId)) return;
       this.pinchDist=0;
-      this.lookActive=false;
+      // 다른 손가락이 아직 화면을 끌고 있으면 시선 회전을 계속한다(조이스틱과 오른쪽 끌기는 따로 논다).
+      if (this.pointers.size===0) this.lookActive=false;
     });
     window.addEventListener('blur',()=>{
       this.pointers.clear();
       this.pinchDist=0;
       this.lookActive=false;
-      this.releaseJoystick?.();
+      this.clearInput();
     });
   }
 

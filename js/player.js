@@ -58,6 +58,8 @@ export class LocalPlayer {
     this.keys = new Set();
     this.runToggle = false;
     this.joy = { x: 0, y: 0, active: false };
+    // 로블록스처럼 바닥을 눌러 자동으로 걷지 않는다(기본 꺼짐). 필요하면 조작 설정에서 켠다.
+    this.tapToWalk = false;
 
     this.yaw = 0;
     this.pitch = 0.32;
@@ -146,9 +148,17 @@ export class LocalPlayer {
     this.stateAnim = ANIM.IDLE;
   }
 
+  // 입력을 놓아 버린 것으로 친다 — 탭 전환·글자 입력 칸으로 초점이 갈 때 키가 붙어 계속 걷지 않게.
+  clearInput() {
+    this.keys.clear();
+    this.releaseJoystick?.();
+  }
+
   // ───────────────────────── 입력 ─────────────────────────
   bindInput() {
     const c = this.canvas;
+    const isTextEntry = el => !!el && el.nodeType === 1 &&
+      (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
     window.addEventListener('keydown', (e) => {
       if (this.isTyping(e)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -156,20 +166,38 @@ export class LocalPlayer {
       if (e.code === 'Space') {
         e.preventDefault();
         this.jump();
+      } else if (e.code === 'KeyI') {
+        // 로블록스식 확대(I) / 축소(O) 단축키
+        e.preventDefault();
+        this.zoom(0.84);
+      } else if (e.code === 'KeyO') {
+        e.preventDefault();
+        this.zoom(1 / 0.84);
       }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => this.clearInput());
+    // 탭을 벗어나거나(화면이 가려지거나) 채팅 같은 글자 입력 칸에 초점이 가면 누르고 있던 키를 모두 놓는다.
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.clearInput(); });
+    document.addEventListener('focusin', (e) => { if (isTextEntry(e.target)) this.clearInput(); });
 
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
+      // 마우스는 왼쪽 버튼=누르기(상호작용·바닥 누르기), 오른쪽 버튼=카메라 회전(Roblox 방식).
+      // 왼쪽 버튼으로 끌어도 카메라는 돌지 않는다. 터치는 손가락 하나로 끌면 그대로 카메라가 돈다.
+      const mouse = e.pointerType === 'mouse';
+      if (mouse && e.button !== 0 && e.button !== 2) return;
       c.setPointerCapture(e.pointerId);
-      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), drag: false });
-      if (this.pointers.size === 2) {
-        const [a, b] = [...this.pointers.values()];
+      this.pointers.set(e.pointerId, {
+        x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), drag: false,
+        cam: !mouse || e.button === 2, touch: e.pointerType === 'touch'
+      });
+      const touches = [...this.pointers.values()].filter(p => p.touch);
+      if (touches.length === 2) {
+        const [a, b] = touches;
         this.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
-        for (const p of this.pointers.values()) p.drag = true;
+        for (const p of touches) p.drag = true;
       }
     });
     c.addEventListener('pointermove', (e) => {
@@ -179,12 +207,13 @@ export class LocalPlayer {
       const dy = e.clientY - p.y;
       p.x = e.clientX;
       p.y = e.clientY;
-      if (this.pointers.size === 2) {
-        const [a, b] = [...this.pointers.values()];
+      const touches = [...this.pointers.values()].filter(q => q.touch);
+      if (touches.length === 2) {
+        const [a, b] = touches;
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         if (this.pinchDist > 0 && d > 0) {
           this.zoom(this.pinchDist / d);
-          for (const pointer of this.pointers.values()) pointer.drag = true;
+          for (const pointer of touches) pointer.drag = true;
         }
         this.pinchDist = d;
         // 자유 관람: 두 손가락을 같이 끌면 보는 자리를 옮긴다 (손가락마다 절반씩 = 두 손가락 가운데 점의 움직임)
@@ -192,7 +221,7 @@ export class LocalPlayer {
         return;
       }
       if (!p.drag && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 6) p.drag = true;
-      if (p.drag) {
+      if (p.drag && p.cam) {
         if (this.camModes && !this.landmarkView) this.lookDrag(dx, dy, e);
         else {
           const k = e.pointerType === 'touch' ? 0.0075 : 0.0055;
@@ -209,8 +238,10 @@ export class LocalPlayer {
       if (this.pointers.size < 2) this.pinchDist = 0;
       if (this.pointers.size === 0) this.lookActive = false;
       if (!p.drag && performance.now() - p.t < 450 && e.type === 'pointerup' && e.button === 0) {
+        // 바닥을 눌러 자동으로 걷기는 기본 꺼짐(Roblox 방식). 켜 둔 경우에만 눌린 자리로 걸어간다.
+        // 캐릭터·동물·작품 팻말 누르기(interactAt)는 pickGround 안에서 그대로 동작한다.
         const hit = this.pickGround(e.clientX, e.clientY);
-        if (hit && this.enabled) {
+        if (hit && this.enabled && this.tapToWalk) {
           this.moveTarget = hit;
           this.stuckT = 0;
           this.stateAnim = ANIM.IDLE;

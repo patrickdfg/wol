@@ -65,6 +65,7 @@ export function createActors(scene, initial) {
   }
   function participant(name,own=false,look=null) {
     const a=avatar(name,own?'mine':'peer',look);
+    a.campLook=look||'';
     if (!models.avatar) return a;
     const original=[];
     a.hips.traverse(o=>{if(o.isMesh) original.push(o);});
@@ -88,7 +89,7 @@ export function createActors(scene, initial) {
     }
     a.campMixer.update(dt);
   }
-  const mine = participant(initial.nickname,true,initial.look||null);
+  let mine = participant(initial.nickname,true,initial.look||null);
   for (const place of initial.places.filter(p=>p.day || p.id==='prayer')) {
     const sign = campLabel(place.name,'place');
     sign.position.set(place.x,groundHeight(place.x,place.z)+3.4,place.z);
@@ -127,14 +128,25 @@ export function createActors(scene, initial) {
     });
   }
   function refresh(s) {
-    decorate(mine,s.equipment,models,attachGlb);
+    // 옷 색이 바뀌면 의상 색을 새로 입혀야 해서 아바타를 다시 만든다(3D 장식·이름표는 새 아바타에 그대로 다시 붙는다).
+    const myLook = s.look || '';
+    if ((mine.campLook || '') !== myLook) {
+      const old = mine;
+      dropBubble(old);
+      old.dispose();
+      mine = participant(initial.nickname, true, myLook || null);
+    }
+    decorate(mine, Array.isArray(s.equipment) ? s.equipment : [], models, attachGlb);
     for (const [id,a] of remotes) if (!s.peers.some(p=>p.id===id)) { dropBubble(a); a.dispose(); remotes.delete(id); }
     for (const p of s.peers) {
-      const a=remotes.get(p.id) ?? participant(p.nickname,false,p.look||null);
-      remotes.set(p.id,a);
+      let a = remotes.get(p.id);
+      if (a && (a.campLook || '') !== (p.look || '')) {
+        dropBubble(a); a.dispose(); remotes.delete(p.id); a = null;
+      }
+      if (!a) { a = participant(p.nickname,false,p.look||null); remotes.set(p.id,a); }
       a.setProfile(p.nickname);
       a.setNet(p.x,groundHeight(p.x,p.z),p.z,p.rot,p.anim);
-      decorate(a,p.equipment,models,attachGlb);
+      decorate(a, Array.isArray(p.equipment) ? p.equipment : [], models, attachGlb);
     }
     for (const [id,g] of animals) if (!s.animals.some(a=>a.id===id)) {g.removeFromParent();animals.delete(id);}
     for (const a of s.animals) {

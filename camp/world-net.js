@@ -3,6 +3,7 @@
 // - 화면 오른쪽 아래에 '미션' 패널과 '함께 대화' 패널을 그리고, 완주 소식은 화면 위 띠(토스트)로 알린다.
 // - 3D 아바타 말풍선은 hooks.onBubble 로 world-actors 에 넘긴다.
 import { campRoomUrl } from './config.js';
+import { sanitizeItems } from './camp-looks.js';
 import { unlockSfx, playStartBeep, playFinishFanfare } from './world-sfx.js';
 import { guideForPlace, toggleGuideAudio, onGuideAudioChange, stopGuideAudio } from './guide-audio.js';
 
@@ -19,9 +20,10 @@ function node(tag, className, text) {
   return n;
 }
 
-export function createCampRoom({ token, name, look = '', hooks = {} }) {
+export function createCampRoom({ token, name, look = '', items = [], session = '', hooks = {} }) {
   const state = {
-    id: null, name: name || '', look: look || '', missions: [], progress: {}, chat: [], players: new Map(),
+    id: null, name: name || '', look: look || '', items: sanitizeItems(items), session: session || '',
+    missions: [], progress: {}, chat: [], players: new Map(),
     online: 0, ws: null, closed: false, retry: 0, reconnectTimer: null,
     serverAt: 0, perfAt: 0, selected: null, error: '', errorUntil: 0, chatOpen: false
   };
@@ -394,6 +396,16 @@ export function createCampRoom({ token, name, look = '', hooks = {} }) {
           showToast(msg.player.name + '님이 들어왔어요.');
         }
         break;
+      case 'look': {
+        // 다른 사람이 꾸미기를 바꿈 → 그 자리에서 옷 색·3D 장식을 다시 그린다.
+        const p = state.players.get(msg.id);
+        if (p) {
+          p.look = msg.look || '';
+          p.items = Array.isArray(msg.items) ? msg.items : [];
+          hooks.onPeers?.(peerList());
+        }
+        break;
+      }
       case 'leave': {
         const gone = state.players.get(msg.id);
         state.players.delete(msg.id);
@@ -438,6 +450,12 @@ export function createCampRoom({ token, name, look = '', hooks = {} }) {
         break;
       }
       case 'error':
+        if (msg.code === 'pin') {
+          // 이름이 PIN 으로 지켜지는데 세션이 맞지 않음 — 다시 연결해도 소용없으니 멈추고 알린다.
+          state.closed = true;
+          hooks.onNameRejected?.(msg.message || '이름을 확인할 수 없어요. 입장 화면에서 다시 시도해 주세요.');
+          break;
+        }
         state.error = msg.message || '요청을 처리할 수 없어요.';
         state.errorUntil = performance.now() + 3500;
         if (msg.missionId && !state.selected) state.selected = msg.missionId;
@@ -456,7 +474,7 @@ export function createCampRoom({ token, name, look = '', hooks = {} }) {
   function connect() {
     if (state.closed) return;
     let ws;
-    try { ws = new WebSocket(campRoomUrl(token, state.name, state.look)); }
+    try { ws = new WebSocket(campRoomUrl(token, state.name, state.look, state.items, state.session)); }
     catch { scheduleReconnect(); return; }
     state.ws = ws;
     ws.onopen = () => {
@@ -498,6 +516,14 @@ export function createCampRoom({ token, name, look = '', hooks = {} }) {
 
   return {
     sendMove,
+    // 꾸미기(옷 색·아이템)를 바꿔 방에 바로 알린다. 연결 전이면 다음 연결 주소에 실린다.
+    setLook(look, items) {
+      state.look = look || '';
+      state.items = sanitizeItems(items);
+      if (state.ws && state.ws.readyState === 1) {
+        try { state.ws.send(JSON.stringify({ t: 'look', look: state.look, items: state.items })); } catch { /* ignore */ }
+      }
+    },
     get online() { return state.online; },
     get id() { return state.id; },
     get connected() { return !!state.ws && state.ws.readyState === 1; },

@@ -1,4 +1,4 @@
-// 캠프 캐릭터(옷 색) 선택 목록. 입장 화면(entry.js)·아바타(camp-avatar.js)·방(world-net.js)이 같은 id 를 쓴다.
+// 캠프 캐릭터(옷 색·꾸미기 아이템) 선택 목록. 입장 화면(entry.js)·아바타(camp-avatar.js)·방(world-net.js)·월드 꾸미기 패널(world-view.js)이 같은 id 를 쓴다.
 // three.js 를 쓰지 않아 홈 화면에서도 가볍게 불러올 수 있다.
 export const CAMP_LOOKS = Object.freeze([
   { id: 'pine', name: '솔잎 초록', coat: '#176657', icon: '🌲' },
@@ -11,4 +11,25 @@ export const CAMP_LOOKS = Object.freeze([
 export const DEFAULT_LOOK = 'pine';
 export function lookById(id) {
   return CAMP_LOOKS.find(l => l.id === id) || null;
+}
+
+// 3D 장식(js/scene/camp-rewards.js 의 decorate)이 아는 아이템 id 와 순서 그대로다.
+// 지금은 모두 자유롭게 고를 수 있다(점수 잠금 없음).
+export const CAMP_ITEMS = Object.freeze([
+  { id: 'cape', name: '망토', icon: '🧣', note: '어깨 뒤로 흐르는 금테 망토' },
+  { id: 'crown', name: '면류관', icon: '👑', note: '머리 위 금빛 면류관' },
+  { id: 'armor', name: '전투복', icon: '🛡️', note: '은빛 갑옷 (망토 대신 전투복이 보여요)' },
+  { id: 'star', name: '교사 별', icon: '⭐', note: '가슴에 다는 별 배지' },
+  { id: 'glow', name: '빛나는 효과', icon: '✨', note: '발밑과 팔찌에 번지는 빛' }
+]);
+export const ITEM_IDS = Object.freeze(CAMP_ITEMS.map(i => i.id));
+export function itemById(id) {
+  return CAMP_ITEMS.find(i => i.id === id) || null;
+}
+
+/** 서버(wol-camp-core.js sanitizeItems)와 같은 규칙: 허용 목록 밖은 버리고 중복을 없애 정해진 순서로 */
+export function sanitizeItems(list) {
+  const raw = Array.isArray(list) ? list : typeof list === 'string' ? list.split(',') : [];
+  const picked = new Set(raw.map(v => String(v).trim().toLowerCase()));
+  return ITEM_IDS.filter(id => picked.has(id));
 }

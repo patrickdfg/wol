@@ -180,7 +180,8 @@ function clothes(a,style,lookCoat=null) {
   for(const s of sides) {
     const arm=s<0?a.armL:a.armR;
     arm.position.set(.241*s,.421,0);
-    art(arm,'sleeve-'+style,({oval,shape})=>{
+    // 소매는 옷 색(coat)을 쓰므로 같은 style 이어도 옷 색까지 키에 넣어야 다른 색 캐릭터가 섞이지 않는다.
+    art(arm,'sleeve-'+style+(lookCoat||''),({oval,shape})=>{
       oval(coat,0,-.068,0,.093,.154,.101);
       shape(sport?white:guide?pine:deep,[[-.189,.078,.079],[-.157,.091,.092],[-.144,.087,.087]]);
       if (sport) shape(skin,[[-.237,.056,.058],[-.178,.073,.073]]);

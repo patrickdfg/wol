@@ -211,3 +211,16 @@ html.hide-legacy-quests .world-bar button[aria-label="캐릭터"] {display:none!
 .camp-entry-go:disabled {filter:grayscale(.35);opacity:.55;cursor:not-allowed}
 .camp-entry-note {font-size:.74rem;color:var(--muted);text-align:center}
 @media (max-width:420px) { .look-grid {grid-template-columns:repeat(2,minmax(0,1fr))} }
+/* 꾸미기 아이템 칩 · PIN 입력 (camp/entry.js) */
+.camp-entry-items {border:0;padding:0;margin:0;display:grid;gap:6px;min-width:0}
+.camp-entry-items legend {font-size:.82rem;font-weight:700;color:var(--deep);padding:0;margin-bottom:5px}
+.item-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.item-chip {display:flex;align-items:center;justify-content:flex-start;gap:6px;min-height:42px;padding:5px 9px;border-radius:12px;
+  border:1.5px solid var(--line);background:#f6f8f1;color:var(--ink);font-weight:650;font-size:.86rem;box-shadow:none}
+.item-chip:hover:enabled {border-color:#8fbf9f}
+.item-chip.selected {border-color:#c9972f;background:#fff6dd;box-shadow:0 0 0 2px #e8c87266}
+.item-icon {font-size:1.05rem;line-height:1}
+.camp-entry-pin input {letter-spacing:.3em;font-variant-numeric:tabular-nums;max-width:9em}
+.camp-entry-pinhint {font-size:.72rem;color:var(--muted);font-weight:500;line-height:1.35}
+.camp-entry-note.error {color:#a3321c;font-weight:700}
+.camp-entry-card {max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}

@@ -8,6 +8,8 @@ import { playCaptureChime } from './world-chime.js';
 import { animalPosition } from '../js/scene/camp-orbit.js';
 import { createCampRoom } from './world-net.js';
 import { HIDE_LEGACY_QUESTS } from './config.js';
+import { CAMP_LOOKS, CAMP_ITEMS, lookById, sanitizeItems } from './camp-looks.js';
+import { updateCampLook } from './entry.js';
 
 // 본문과 분리한 장식 아이콘은 단추 이름을 바꾸지 않는다.
 const icons={
@@ -37,20 +39,24 @@ const ui = `<main>
       <div id="population"><span>${icon('people')}<span class="sr">회차 </span>접속 <b id="online"></b></span>
         <span>${icon('paw')}<span class="sr">내 </span>포획 <b id="caught"></b></span></div>
     </div>
-    <details id="controls"><summary>${icon('settings')}조작 설정</summary>
-      <div class="settings">
-        <header>조작 설정<button id="close-settings" aria-label="조작 설정 닫기">${icon('close')}</button></header>
-        <div id="instructions">
-          <p><b>이동</b>조이스틱을 밀거나 바닥을 누르세요. 방향키나 WASD로 걷고 Shift로 달려요.</p>
-          <p><b>시점</b>화면을 끌어 둘러보세요. 두 손가락이나 휠, +와 − 키로 확대·축소해요. 0 키로 시점을 되돌려요.</p>
-          <p><b>탐방</b>목적지를 고르고 ‘길 따라 걷기’를 누르세요. 가까운 안내자나 팻말, 동물은 직접 눌러도 돼요.</p>
+    <div class="top-tools">
+      <details id="controls"><summary>${icon('settings')}조작 설정</summary>
+        <div class="settings">
+          <header>조작 설정<button id="close-settings" aria-label="조작 설정 닫기">${icon('close')}</button></header>
+          <div id="instructions">
+            <p><b>이동</b>조이스틱을 밀거나 방향키·WASD로 걷고 Shift로 달려요. Space나 점프 버튼으로 뛰어요.</p>
+            <p><b>시점</b>화면을 끌어 둘러보세요(컴퓨터는 마우스 오른쪽 버튼으로 끌어요). 두 손가락이나 휠, I·O 키로 확대·축소하고 0 키로 되돌려요.</p>
+            <p><b>탐방</b>목적지를 고르고 ‘길 따라 걷기’를 누르세요. 가까운 안내자나 팻말, 동물은 직접 눌러도 돼요.</p>
+          </div>
+          <label><input id="flip-x" type="checkbox"> 좌우 반전</label>
+          <label><input id="flip-y" type="checkbox"> 상하 반전</label>
+          <label><input id="reduce" type="checkbox"> 간단한 효과</label>
+          <label><input id="tap-walk" type="checkbox"> 바닥 눌러서 걷기 (기본 꺼짐)</label>
+          <button type="button" id="wide-view">${icon('expand')}탐방 화면 넓게 보기</button>
         </div>
-        <label><input id="flip-x" type="checkbox"> 좌우 반전</label>
-        <label><input id="flip-y" type="checkbox"> 상하 반전</label>
-        <label><input id="reduce" type="checkbox"> 간단한 효과</label>
-        <button type="button" id="wide-view">${icon('expand')}탐방 화면 넓게 보기</button>
-      </div>
-    </details>
+      </details>
+      <button id="decorate" class="decorate-button" type="button" aria-controls="decorate-panel" aria-expanded="false"><span aria-hidden="true">🎨</span><span>꾸미기</span></button>
+    </div>
   </div>
   <div id="stage">
     <canvas id="land" tabindex="0" aria-label="월명동 3D 가상공간" aria-describedby="instructions"></canvas>
@@ -72,6 +78,12 @@ const ui = `<main>
     <div id="stick" role="group" aria-label="이동 조이스틱"><i></i>
       <svg viewBox="0 0 100 100" aria-hidden="true"><path d="m44 13 6-5 6 5M87 44l5 6-5 6M56 87l-6 5-6-5M13 56l-5-6 5-6"/></svg>
     </div>
+    <button id="jump" type="button" aria-label="점프"><span class="jump-icon" aria-hidden="true">⤒</span><span class="jump-label">점프</span></button>
+    <section id="decorate-panel" class="decorate-panel" role="dialog" aria-label="꾸미기" hidden>
+      <header><h2>꾸미기</h2><button id="decorate-close" type="button" aria-label="꾸미기 닫기">${icon('close')}</button></header>
+      <div id="decorate-body"></div>
+      <small class="decorate-note">지금은 모두 자유롭게 입어 볼 수 있어요. 바꾸면 방 안 모든 사람에게 바로 보여요.</small>
+    </section>
     <div class="messages">
       <div id="status" role="status" aria-atomic="true">${icon('info')}${icon('check')}<span></span></div>
       <div id="dialogue" hidden><p id="speech" role="status" hidden></p><button id="quiet" aria-label="안내 닫기">${icon('close')}</button></div>
@@ -100,10 +112,19 @@ const ui = `<main>
 const $ = id => document.getElementById(id);
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase,token,look}) {
+window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,focusQuestId,effect,showcase,token,look,items,session}) {
   initial.assetApi=api;
-  initial.look=look||'';
+  let myLook=lookById(look)?look:'';
+  let myItems=sanitizeItems(items);
+  const mySession=session||'';
+  initial.look=myLook;
+  initial.equipment=myItems;
   document.body.innerHTML=ui;
+  // 꾸미기 패널과 조작 설정 패널은 미션·대화 패널(.camp-dock, z-index 4)보다 위에 떠야 해서 body 바로 아래에 둔다.
+  document.body.append($('decorate-panel'));
+  const settingsPanel=document.querySelector('.settings');
+  settingsPanel.hidden=true;
+  document.body.append(settingsPanel);
   if (HIDE_LEGACY_QUESTS) document.body.classList.add('hide-legacy-quests');
   let alive=true, ready=false, fallback=false, parked=false, leaving=false, busy=false;
   let state=initial, position=initial.position, syncTime=performance.now(), scene;
@@ -121,19 +142,20 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   // 실시간 멀티플레이 방: 다른 사람 위치·채팅·미션(레이스)을 WebSocket 으로 주고받는다.
   const netPeers=new Map(); let netDirty=false, netOnline=null, netSentAt=0, netLastX=player.x, netLastZ=player.z, lastNetRefresh=0;
   let netMissions=null, activeMissionId=null;
-  const netState=s=>({...s, online:netOnline ?? s.online ?? null, peers:[...netPeers.values()]});
-  const net=createCampRoom({ token, name:initial.nickname, look:initial.look, hooks:{
+  const netState=s=>({...s, look:myLook, equipment:myItems, online:netOnline ?? s.online ?? null, peers:[...netPeers.values()]});
+  const net=createCampRoom({ token, name:initial.nickname, look:myLook, items:myItems, session:mySession, hooks:{
     onMissions:list=>{ netMissions=list; scene?.setMissions(list); if(activeMissionId) scene?.setActiveMission(activeMissionId); },
     onActiveMission:id=>{ activeMissionId=id; scene?.setActiveMission(id); },
     getPosition:()=>({x:player.x,z:player.z,rot:player.rot,anim:player.anim}),
     onPeers:list=>{
       netPeers.clear();
-      for(const p of list) netPeers.set(p.id,{id:p.id,nickname:p.name,look:p.look||'',x:p.x,z:p.z,rot:p.rot||0,anim:p.anim||0,equipment:[]});
+      for(const p of list) netPeers.set(p.id,{id:p.id,nickname:p.name,look:p.look||'',x:p.x,z:p.z,rot:p.rot||0,anim:p.anim||0,equipment:Array.isArray(p.items)?p.items:[]});
       netDirty=true;
     },
     onOnline:n=>{ netOnline=n; state.online=n; updateHud(); },
     onBubble:(id,who,text)=>{ scene?.say(id,who,text); },
     onSnap:(x,z,rot)=>{ if(Number.isFinite(x)&&Number.isFinite(z)) player.setPosition(x,z,Number.isFinite(rot)?rot:player.rot); },
+    onNameRejected:msg=>{ status(msg||'이름을 확인할 수 없어요. 입장 화면에서 이름을 다시 확인해 주세요.'); },
   }});
   const map=campMap($('mini'));
   let quests=[], prayerPlaceId='prayer';
@@ -481,17 +503,19 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   }
   $('close-settings').onclick=closeSettings;
   controls.ontoggle=()=>{
+    settingsPanel.hidden=!controls.open;
     if (controls.open) $('close-settings').focus({preventScroll:true});
   };
   controls.onfocusout=e=>{
-    if (e.relatedTarget && !controls.contains(e.relatedTarget)) controls.open=false;
+    if (e.relatedTarget && !controls.contains(e.relatedTarget) && !settingsPanel.contains(e.relatedTarget)) controls.open=false;
   };
   document.addEventListener('pointerdown',e=>{
-    if (controls.open && !controls.contains(e.target)) controls.open=false;
+    if (controls.open && !controls.contains(e.target) && !settingsPanel.contains(e.target)) controls.open=false;
   });
   document.addEventListener('keydown',e=>{
     if (e.key!=='Escape' || mapDialog.open) return;
-    if (controls.open) closeSettings();
+    if (!decoratePanel.hidden) { setDecorateOpen(false); decorateButton.focus({preventScroll:true}); }
+    else if (controls.open) closeSettings();
     else if (!$('sign-list').hidden && $('mission').hasAttribute('aria-controls')) {closeSigns();$('mission').focus();}
     else if (!$('dialogue').hidden) $('quiet').click();
   });
@@ -500,6 +524,67 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
   $('flip-y').onchange=e=>{player.camInvertY=e.target.checked;};
   $('reduce').checked=reduced;
   $('reduce').onchange=e=>{reduced=e.target.checked;};
+  // 로블록스식 조작: 바닥 눌러서 걷기는 기본 꺼짐(조작 설정에서 켤 수 있다).
+  player.tapToWalk=false;
+  $('tap-walk').checked=false;
+  $('tap-walk').onchange=e=>{player.tapToWalk=e.target.checked;};
+  // 점프 버튼: 누르는 즉시(pointerdown) 뛴다.
+  const jumpButton=$('jump');
+  jumpButton.addEventListener('pointerdown',e=>{e.preventDefault();player.jump();});
+  jumpButton.addEventListener('click',e=>{e.preventDefault();player.jump();});
+  // ── 인월드 꾸미기(옷 색·아이템) 패널 — 바꾸면 내 아바타·저장값·방 안 모두에 바로 반영된다 ──
+  const decorateButton=$('decorate'), decoratePanel=$('decorate-panel'), decorateBody=$('decorate-body');
+  const decorateLookGrid=document.createElement('div'); decorateLookGrid.className='decorate-looks';
+  decorateLookGrid.setAttribute('role','radiogroup'); decorateLookGrid.setAttribute('aria-label','옷 색');
+  const lookButtons=CAMP_LOOKS.map(l=>{
+    const b=document.createElement('button'); b.type='button'; b.className='decorate-swatch'; b.dataset.look=l.id;
+    b.setAttribute('role','radio'); b.setAttribute('aria-label',l.name); b.title=l.name; b.style.background=l.coat; b.textContent=l.icon;
+    b.addEventListener('click',()=>applyLook(l.id,myItems));
+    return b;
+  });
+  decorateLookGrid.append(...lookButtons);
+  const decorateItemGrid=document.createElement('div'); decorateItemGrid.className='decorate-items';
+  decorateItemGrid.setAttribute('role','group'); decorateItemGrid.setAttribute('aria-label','꾸미기 아이템');
+  const itemButtons=CAMP_ITEMS.map(it=>{
+    const b=document.createElement('button'); b.type='button'; b.className='decorate-item'; b.dataset.item=it.id;
+    b.setAttribute('role','checkbox'); b.title=it.note||it.name;
+    const ic=document.createElement('span'); ic.className='decorate-item-icon'; ic.textContent=it.icon; ic.setAttribute('aria-hidden','true');
+    const nm=document.createElement('span'); nm.className='decorate-item-name'; nm.textContent=it.name;
+    b.append(ic,nm);
+    b.addEventListener('click',()=>{
+      const next=new Set(myItems);
+      if(next.has(it.id)) next.delete(it.id); else next.add(it.id);
+      applyLook(myLook||'pine',[...next]);
+    });
+    return b;
+  });
+  decorateItemGrid.append(...itemButtons);
+  const decorateLookTitle=document.createElement('h3'); decorateLookTitle.textContent='옷 색';
+  const decorateItemTitle=document.createElement('h3'); decorateItemTitle.textContent='꾸미기 아이템';
+  decorateBody.append(decorateLookTitle,decorateLookGrid,decorateItemTitle,decorateItemGrid);
+  function syncDecoratePanel(){
+    const active=myLook||'pine';
+    for(const b of lookButtons){const on=b.dataset.look===active;b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));}
+    for(const b of itemButtons){const on=myItems.includes(b.dataset.item);b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));}
+  }
+  function applyLook(nextLook,nextItems){
+    myLook=lookById(nextLook)?nextLook:(myLook||'pine');
+    myItems=sanitizeItems(nextItems);
+    initial.look=myLook; initial.equipment=myItems;
+    updateCampLook({look:myLook,items:myItems});
+    net.setLook(myLook,myItems);
+    if(scene) scene.refresh(netState(state));
+    syncDecoratePanel();
+  }
+  function setDecorateOpen(open){
+    decoratePanel.hidden=!open;
+    decorateButton.setAttribute('aria-expanded',String(open));
+    decorateButton.classList.toggle('active',open);
+    if(open){controls.open=false;syncDecoratePanel();}
+  }
+  decorateButton.onclick=()=>setDecorateOpen(decoratePanel.hidden);
+  $('decorate-close').onclick=()=>{setDecorateOpen(false);decorateButton.focus({preventScroll:true});};
+  syncDecoratePanel();
   function drawMap() {
     if (!$('mini').hidden) map.draw(player,state,goal,questAtGoal()?.releaseDay,route,fallback,routeIndex);
   }

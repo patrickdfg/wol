@@ -1,6 +1,8 @@
-// 캠프 입장 화면: 이름과 캐릭터(옷 색)를 정해 localStorage 에 저장하고, 그 값을 이름·캐릭터로 방에 보낸다.
+// 캠프 입장 화면: 이름·캐릭터(옷 색)·꾸미기 아이템·PIN 4자리를 정해 localStorage 에 저장하고, 그 값을 이름·캐릭터로 방에 보낸다.
 // 이미 저장된 사람은 다시 묻지 않는다. 주소에 ?name=이름 이 있으면 이름 칸에 미리 채워 준다.
-import { CAMP_LOOKS, DEFAULT_LOOK, lookById } from './camp-looks.js';
+// 이름 보호(PIN): 서버(codemaru.kr/api/camp/name-auth)가 이름별로 PIN 해시와 기기 세션 토큰을 보관한다.
+import { CAMP_LOOKS, CAMP_ITEMS, DEFAULT_LOOK, lookById, sanitizeItems } from './camp-looks.js';
+import { campApiUrl } from './config.js';
 
 const STORAGE_KEY = 'ss-camp.profile.v1';
 
@@ -10,8 +12,20 @@ export function loadCampProfile() {
     if (!raw) return null;
     const p = JSON.parse(raw);
     if (!p || typeof p.name !== 'string' || !p.name.trim()) return null;
-    return { name: cleanName(p.name), look: lookById(p.look) ? p.look : DEFAULT_LOOK, clientId: p.clientId || makeClientId() };
+    return normalizeProfile(p);
   } catch { return null; }
+}
+
+// 예전 저장값({name, look, clientId})도 그대로 이어 쓴다 — items/pin/session 이 없으면 빈 값으로 채운다.
+function normalizeProfile(p) {
+  return {
+    name: cleanName(p.name),
+    look: lookById(p.look) ? p.look : DEFAULT_LOOK,
+    items: sanitizeItems(p.items),
+    pin: /^\d{4}$/.test(String(p.pin || '')) ? String(p.pin) : '',
+    session: typeof p.session === 'string' ? p.session : '',
+    clientId: p.clientId || makeClientId()
+  };
 }
 
 function cleanName(raw) {
@@ -25,19 +39,64 @@ function makeClientId() {
   return Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function saveCampProfile(profile) {
+export function saveCampProfile(profile) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch { /* 저장 못 해도 이번 방문은 진행 */ }
+}
+
+/** 월드 꾸미기 패널에서 옷 색·아이템을 바꾸면 저장된 입장 정보에도 바로 반영한다 */
+export function updateCampLook({ look, items }) {
+  const cur = loadCampProfile();
+  if (!cur) return null;
+  const next = {
+    ...cur,
+    look: lookById(look) ? look : cur.look,
+    items: items === undefined ? cur.items : sanitizeItems(items)
+  };
+  saveCampProfile(next);
+  return next;
+}
+
+/** 이름 보호 확인/등록. PIN 원문은 요청 본문에만 실리고 저장되지 않는다. */
+export async function authorizeCampName({ name, pin = '', session = '' }) {
+  const payload = { name: cleanName(name) };
+  if (pin) payload.pin = String(pin);
+  if (session) payload.session = session;
+  let response;
+  try {
+    response = await fetch(campApiUrl('name-auth'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+      credentials: 'omit', cache: 'no-store', redirect: 'error'
+    });
+  } catch {
+    throw Object.assign(new Error('서버에 연결할 수 없습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.'), { code: 'network' });
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.ok) {
+    throw Object.assign(new Error(data?.error || '이름을 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.'), { code: data?.code || 'name', status: response.status });
+  }
+  return { protected: !!data.protected, session: data.session || '' };
+}
+
+/** 저장된 입장 정보가 아직 유효한지(보호된 이름이면 세션이 맞는지) 서버에 확인하고 세션을 갱신한다 */
+export async function authorizeCampProfile(profile) {
+  const res = await authorizeCampName(profile);
+  const next = normalizeProfile({ ...profile, session: res.session || profile.session || '' });
+  saveCampProfile(next);
+  return { ...next, protected: res.protected, verified: true };
 }
 
 /**
  * 저장된 입장 정보가 있으면 그대로 돌려준다.
- * 없으면 이름 입력 + 캐릭터 선택 화면을 띄우고, '입장하기'를 누를 때까지 기다린다.
- * @returns {Promise<{name:string, look:string, clientId:string}>}
+ * 없으면(또는 preset/message 로 다시 물을 때) 이름·캐릭터·아이템·PIN 입력 화면을 띄우고,
+ * '입장하기'를 누르면 서버에서 이름 보호를 확인한 뒤 resolve 한다.
+ * @returns {Promise<{name:string, look:string, items:string[], pin:string, session:string, clientId:string, verified?:boolean}>}
  */
-export function ensureCampProfile({ nameParam = '' } = {}) {
-  const saved = loadCampProfile();
+export function ensureCampProfile({ nameParam = '', preset = null, message = '' } = {}) {
+  const saved = preset ? normalizeProfile(preset) : loadCampProfile();
   const wanted = cleanName(nameParam);
-  if (saved && !wanted) return Promise.resolve(saved);
+  if (saved && !wanted && !preset && !message) return Promise.resolve(saved);
 
   return new Promise(resolve => {
     const overlay = document.createElement('div');
@@ -71,8 +130,7 @@ export function ensureCampProfile({ nameParam = '' } = {}) {
     grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', '캐릭터 고르기');
     let selectedLook = saved?.look || DEFAULT_LOOK;
     const lookButtons = CAMP_LOOKS.map(look => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'look-card'; b.dataset.look = look.id;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'look-card'; b.dataset.look = look.id;
       b.setAttribute('role', 'radio');
       const swatch = document.createElement('span'); swatch.className = 'look-swatch'; swatch.style.background = look.coat;
       const icon = document.createElement('span'); icon.className = 'look-icon'; icon.textContent = look.icon;
@@ -91,27 +149,95 @@ export function ensureCampProfile({ nameParam = '' } = {}) {
     grid.append(...lookButtons);
     fieldset.append(legend, grid);
 
-    const go = document.createElement('button');
-    go.type = 'submit'; go.id = 'camp-entry-go'; go.className = 'camp-entry-go'; go.textContent = '입장하기';
+    // 꾸미기 아이템: 지금은 모두 자유롭게 고를 수 있다(여러 개 동시에 선택 가능).
+    const itemSet = document.createElement('fieldset'); itemSet.className = 'camp-entry-items';
+    const itemLegend = document.createElement('legend'); itemLegend.textContent = '꾸미기 아이템 (여러 개 고를 수 있어요)';
+    const itemGrid = document.createElement('div'); itemGrid.className = 'item-grid'; itemGrid.id = 'camp-entry-item-list';
+    itemGrid.setAttribute('role', 'group'); itemGrid.setAttribute('aria-label', '꾸미기 아이템');
+    let selectedItems = new Set(saved?.items || []);
+    const itemButtons = CAMP_ITEMS.map(item => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'item-chip'; b.dataset.item = item.id;
+      b.setAttribute('role', 'checkbox'); b.title = item.note || item.name;
+      const icon = document.createElement('span'); icon.className = 'item-icon'; icon.textContent = item.icon;
+      const name = document.createElement('span'); name.className = 'item-name'; name.textContent = item.name;
+      b.append(icon, name);
+      b.addEventListener('click', () => {
+        if (selectedItems.has(item.id)) selectedItems.delete(item.id); else selectedItems.add(item.id);
+        syncItems();
+      });
+      return b;
+    });
+    function syncItems() {
+      for (const b of itemButtons) {
+        const on = selectedItems.has(b.dataset.item);
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-checked', String(on));
+      }
+    }
+    itemGrid.append(...itemButtons);
+    itemSet.append(itemLegend, itemGrid);
+
+    // 이름 보호: 4자리 PIN (비워도 된다 — 나중에 처음 정할 수 있다)
+    const pinLabel = document.createElement('label'); pinLabel.className = 'camp-entry-field camp-entry-pin';
+    const pinCap = document.createElement('span'); pinCap.textContent = 'PIN 4자리 (내 점수 보호 · 비워도 돼요)';
+    const pinInput = document.createElement('input');
+    pinInput.id = 'camp-entry-pin'; pinInput.name = 'pin'; pinInput.type = 'text';
+    pinInput.inputMode = 'numeric'; pinInput.maxLength = 4; pinInput.autocomplete = 'off';
+    pinInput.placeholder = '예: 1234'; pinInput.value = saved?.pin || '';
+    pinInput.addEventListener('input', () => {
+      pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 4);
+      setNote(defaultPinNote());
+    });
+    const pinHint = document.createElement('small'); pinHint.className = 'camp-entry-pinhint';
+    pinHint.textContent = '다른 사람이 같은 이름으로 내 점수를 가져가지 못하게 해요. 이 브라우저에 기억돼요.';
+    pinLabel.append(pinCap, pinInput, pinHint);
+
+    const go = document.createElement('button'); go.type = 'submit'; go.id = 'camp-entry-go'; go.className = 'camp-entry-go'; go.textContent = '입장하기';
     const note = document.createElement('small'); note.id = 'camp-entry-note'; note.className = 'camp-entry-note';
-    note.textContent = '입장 정보는 이 브라우저에만 저장돼요.';
+    function defaultPinNote() { return '입장 정보는 이 브라우저에만 저장돼요.'; }
+    function setNote(text, error = false) {
+      note.textContent = text;
+      note.classList.toggle('error', !!error);
+      note.setAttribute('role', error ? 'alert' : 'status');
+    }
 
-    function syncGo() { go.disabled = !cleanName(nameInput.value); }
-    nameInput.addEventListener('input', () => { syncGo(); note.textContent = '입장 정보는 이 브라우저에만 저장돼요.'; });
+    function syncGo() { go.disabled = !cleanName(nameInput.value) || go.dataset.busy === '1'; }
+    nameInput.addEventListener('input', () => { syncGo(); setNote(defaultPinNote()); });
 
-    form.append(eyebrow, title, hint, nameLabel, fieldset, go, note);
+    form.append(eyebrow, title, hint, nameLabel, fieldset, itemSet, pinLabel, go, note);
     overlay.append(form);
     document.body.append(overlay);
-    syncLooks(); syncGo();
+    syncLooks(); syncItems(); syncGo();
+    if (message) setNote(message, true); else setNote(defaultPinNote());
 
-    form.addEventListener('submit', ev => {
+    form.addEventListener('submit', async ev => {
       ev.preventDefault();
       const name = cleanName(nameInput.value);
-      if (!name) { note.textContent = '이름을 먼저 적어 주세요.'; nameInput.focus(); return; }
-      const profile = { name, look: lookById(selectedLook) ? selectedLook : DEFAULT_LOOK, clientId: saved?.clientId || makeClientId() };
-      saveCampProfile(profile);
-      overlay.remove();
-      resolve(profile);
+      if (!name) { setNote('이름을 먼저 적어 주세요.', true); nameInput.focus(); return; }
+      const pinText = pinInput.value.trim();
+      if (pinText && !/^\d{4}$/.test(pinText)) { setNote('PIN은 숫자 4자리로 입력해 주세요.', true); pinInput.focus(); return; }
+      go.dataset.busy = '1'; syncGo();
+      setNote('이름을 확인하고 있어요…');
+      try {
+        // 같은 이름으로 다시 들어오는 경우에는 저장된 세션 토큰을 함께 보내 PIN 을 다시 묻지 않는다.
+        const sameName = saved?.name === name;
+        const res = await authorizeCampName({ name, pin: pinText, session: sameName ? saved.session || '' : '' });
+        const profile = {
+          name,
+          look: lookById(selectedLook) ? selectedLook : DEFAULT_LOOK,
+          items: sanitizeItems([...selectedItems]),
+          pin: pinText,
+          session: res.session || (sameName ? saved.session || '' : ''),
+          clientId: saved?.clientId || makeClientId()
+        };
+        saveCampProfile(profile);
+        overlay.remove();
+        resolve({ ...profile, protected: res.protected, verified: true });
+      } catch (err) {
+        delete go.dataset.busy; syncGo();
+        setNote(err?.message || '이름을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.', true);
+        if (err?.code === 'pin-format') pinInput.focus();
+      }
     });
     setTimeout(() => { try { nameInput.focus({ preventScroll: true }); } catch { /* ignore */ } }, 30);
   });

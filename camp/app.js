@@ -1,7 +1,7 @@
 import { decorateQuestDialog, renderCampHome } from './trailhead.js';
 import { button, el } from './profile-dom.js';
 import { campApiUrl, HIDE_LEGACY_QUESTS } from './config.js';
-import { ensureCampProfile } from './entry.js';
+import { ensureCampProfile, authorizeCampProfile } from './entry.js';
 let campProfile = null;
 if (HIDE_LEGACY_QUESTS) document.documentElement.classList.add('hide-legacy-quests');
 
@@ -302,6 +302,9 @@ async function open(key) {
     open: next => fresh() && open(next),
     token,
     look: campProfile?.look || '',
+    items: campProfile?.items || [],
+    session: campProfile?.session || '',
+    name: campProfile?.name || '',
     refresh: async () => {
       if (!fresh()) return;
       if (state.session) {
@@ -382,12 +385,40 @@ function todayDialog() {
 window.addEventListener('pageshow', event => {
   if (event.persisted) startTrial();
 });
+// 저장된 임시 체험 토큰에 적힌 이름이 바뀐 입장 이름과 다르면 토큰을 새로 받는다.
+function tokenNameMatches(name) {
+  try {
+    const raw = sessionStorage.getItem(tokenKey);
+    if (!raw) return true;
+    const body = raw.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(body + '==='.slice((body.length + 3) % 4)));
+    return (typeof payload.n === 'string' ? payload.n.trim() : '') === (name || '');
+  } catch { return true; }
+}
 // 입장 화면: 저장된 이름·캐릭터가 없으면 먼저 이름과 캐릭터를 고르게 한다(entry.js).
+// 저장된 이름이 있더라도 서버에서 이름 보호(PIN) 상태를 확인하고, 막혀 있으면 입장 화면에서 다시 묻는다.
 async function boot() {
   try {
-    campProfile = await ensureCampProfile({ nameParam });
-  } catch {
-    showRetry('캠프 입장 정보를 준비하지 못했습니다.', boot);
+    let profile = await ensureCampProfile({ nameParam });
+    for (let tries = 0; !profile.verified && tries < 4; tries++) {
+      try {
+        profile = await authorizeCampProfile(profile);
+      } catch (err) {
+        if (err?.code === 'pin' || err?.code === 'pin-format') {
+          profile = await ensureCampProfile({ preset: profile, message: err.message });
+          continue;
+        }
+        throw err;
+      }
+    }
+    if (!profile.verified) throw new Error('캠프 입장 정보를 준비하지 못했습니다.');
+    if (!tokenNameMatches(profile.name)) {
+      sessionStorage.removeItem(tokenKey);
+      sessionStorage.removeItem(sessionKey);
+    }
+    campProfile = profile;
+  } catch (err) {
+    showRetry(err?.message || '캠프 입장 정보를 준비하지 못했습니다.', boot);
     return;
   }
   await startTrial();
